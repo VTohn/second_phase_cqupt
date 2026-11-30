@@ -31,6 +31,11 @@
 `define ALU_OP_COUNT_ADD            4'b0011
 `define ALU_OP_COUNT_SUB            4'b0000 // This includes sub&cmp. 
                                             // Decoder should output the signal.
+                                            // okay so there is something that i have to claim.
+                                            // ADD instruction is always **unsigned**
+                                            // while the SUB **insturtion** is signaled,
+                                            // but the SUB operation is not always signaled 
+                                            // (like unsigned cmp)
 `define ALU_OP_LOGIC_OR             4'b1100
 `define ALU_OP_LOGIC_XOR            4'b1111
 `define ALU_OP_LOGIC_AND            4'b1110
