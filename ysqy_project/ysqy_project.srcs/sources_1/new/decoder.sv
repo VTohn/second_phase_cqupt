@@ -57,7 +57,7 @@ module decoder (
 
     // verilog_format: off
 
-    always_comb begin
+    always_comb begin                   //TODO: complete the aluop and sign_flag as long as cmp_flag
         if (rst == 1) begin
             aluop       = `ALU_OP_PASS;
             alusc_imm   = `FALSE;
@@ -76,35 +76,35 @@ module decoder (
                     if (funct3 == 3'b000 && funct7 == 7'b0000000) begin
                         aluop       = `ALU_OP_COUNT_ADD;
                         sign_flag   = `FALSE;
-                        logic_flag  = `FALSE;
+                        cmp_flag  = `FALSE;
                     end else if (funct3 == 3'b000 && funct7 == 7'b0100000) begin
                         aluop       = `ALU_OP_COUNT_SUB;
                         sign_flag   = `FALSE;
-                        logic_flag  = `FALSE;
+                        cmp_flag  = `FALSE;
                     end else if (funct3 == 3'b010 && funct7 == 7'b0000000) begin
                         aluop       = `ALU_OP_COUNT_SUB;
                         sign_flag   = `TRUE;
-                        logic_flag  = `FALSE;
+                        cmp_flag  = `FALSE;
                     end else if (funct3 == 3'b011 && funct7 == 7'b0000000) begin
                         aluop       = `ALU_OP_COUNT_SUB;
                         sign_flag   = `FALSE;
-                        logic_flag  = `FALSE;
+                        cmp_flag  = `FALSE;
                     end else if (funct3 == 3'b100 && funct7 == 7'b0000000) begin
                         aluop       = `ALU_OP_LOGIC_XOR;
                         sign_flag   = `FALSE;
-                        logic_flag  = `TRUE;
+                        cmp_flag  = `TRUE;
                     end else if (funct3 == 3'b110 && funct7 == 7'b0000000) begin
                         aluop       = `ALU_OP_LOGIC_OR;
                         sign_flag   = `FALSE;
-                        logic_flag  = `TRUE;
+                        cmp_flag  = `TRUE;
                     end else if (funct3 == 3'b111 && funct7 == 7'b0000000) begin
                         aluop       = `ALU_OP_LOGIC_AND;
                         sign_flag   = `FALSE;
-                        logic_flag  = `TRUE;
+                        cmp_flag  = `TRUE;
                     end else begin
                         aluop       = `ALU_OP_ERROR;
                         sign_flag   = `FALSE;
-                        logic_flag  = `FALSE;
+                        cmp_flag  = `FALSE;
                     end
                     alusc_imm   = `FALSE;
                     mem_to_reg  = `FALSE;
@@ -119,19 +119,19 @@ module decoder (
                     if (funct3 == 3'b000) begin
                         aluop = `ALU_OP_COUNT_ADD;
                         sign_flag = `FALSE;
-                        logic_flag  = `FALSE;
+                        cmp_flag  = `FALSE;
                     end else if (funct3 == 3'b010) begin
                         aluop = `ALU_OP_COUNT_SUB;
                         sign_flag = `TRUE;
-                        logic_flag  = `FALSE;
+                        cmp_flag  = `FALSE;
                     end else if (funct3 == 3'b011) begin
                         aluop = `ALU_OP_COUNT_SUB;
                         sign_flag = `FALSE;
-                        logic_flag = `FALSE;
+                        cmp_flag = `FALSE;
                     end else if (funct3 == 3'b100) begin
                         aluop = `ALU_OP_LOGIC_XOR;
                         sign_flag = `FALSE;
-                        logic_flag = `FALSE;
+                        cmp_flag = `FALSE;
                     end
 
                     alusc_imm   = `TRUE;
@@ -255,7 +255,7 @@ module decoder (
                     reg_write   = `FALSE; // reg_write means write back to the GLPs
                     mem_read    = `FALSE;
                     mem_write   = `FALSE;
-                    pc_branch   = `FALSE; // pc_branch means write back to the pc (but may not at WB)
+                    pc_branch   = `FALSE; // pc_branch means write back to the pc(but may not at WB)
                     imm         = `DATA_WIDTH_ZERO;
                 end
             endcase
