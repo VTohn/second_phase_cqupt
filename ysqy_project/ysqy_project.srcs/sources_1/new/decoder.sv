@@ -57,7 +57,8 @@ module decoder (
 
     // verilog_format: off
 
-    always_comb begin                   //TODO: complete the aluop and sign_flag as long as cmp_flag
+    always_comb begin                   // TODO: COMPLETE THE **ALUOP** **SIGN_FLAG** **CMP_FLAG**
+                                        // OR MAYBE I'LL ADD A NEW PACKAGE TO MANAGE THESE SHIT
         if (rst == 1) begin
             aluop       = `ALU_OP_PASS;
             alusc_imm   = `FALSE;

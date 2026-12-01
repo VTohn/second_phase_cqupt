@@ -3,32 +3,20 @@ import my_package::*;
 module alu (
     input [3:0] aluop_I,
     input signal sign_flag_I,
-    input signal cpm_flag_I,
+    input signal cpm_flag_I,  // TODO: THIS WONT BE USED, SO IT WILL BE DELETE SOMEDAY
     input signal alurs_imm_I,
     input dualwords rs1_I,
     input dualwords rs2_I,
     input dualwords imm_I,
-    output signal cpm_flag_O,  // 1 for rs1<=rs2 ; 0 for rs1>rs2
-    output signal cpm_zero_flag_O,
-    output dualwords result_O
+    output dualwords alu_O,
+    output signal_t alu_sig_t_O
 );
 
-    dualwords rs1, rs2;
+    dualwords rs1, rs2;  // 定义源操作数
     assign rs1 = rs1_I;
 
-    typedef struct packed {
-        dualwords res_logic;
-        dualwords res_shamt;
-        dualwords res_count;
-    } result_t;
-    result_t op_res;
-
-    typedef struct packed {
-        signal cmp;
-        signal zero;
-    } signal_t;
-    signal_t op_sig;
-
+    result_t alu_res;
+    signal_t alu_sig;
     //=======================================================
     //rs2 的选择
     //=======================================================
@@ -46,27 +34,73 @@ module alu (
     //alu 操作
     //=======================================================
     always_comb begin
-        op_res = '0;
-        op_sig = '0;
+        alu_res = '0;
+        alu_sig = '0;
         case (aluop_I)
             `ALU_OP_COUNT_ADD: begin
-                op_res.res_count = rs1 + rs2;
+                alu_res.res_count = rs1 + rs2;
             end
 
-            `ALU_OP_COUNT_SUB: begin
+            `ALU_OP_COUNT_SUB: begin  // rs1 < rs2 -> cmp = 1;
                 if (sign_flag_I == `TRUE) begin
-                    op_res.res_count = rs1 + (~rs2 + 1'b1);
-                    op_sig.cmp       = op_res.res_count[`DATA_WIDTH];
-                    op_sig.zero      = (op_res.res_count == '0);
+                    alu_res.res_count = rs1 + (~rs2 + 1'b1);
+                    alu_sig.cmp       = alu_res.res_count[`DATA_WIDTH-1];
+                    alu_sig.zero      = (alu_res.res_count == '0);
                 end else if (sign_flag_I == `FALSE) begin
-                    op_res.res_count = $unsigned(rs1) - $unsigned(rs2);
-                    op_sig.cmp       = op_res.res_count[`DATA_WIDTH];
-                    op_sig.zero      = (op_res.res_count == '0);
+                    alu_res.res_count = $unsigned(rs1) - $unsigned(rs2);
+                    alu_sig.cmp       = alu_res.res_count[`DATA_WIDTH-1];
+                    alu_sig.zero      = (alu_res.res_count == '0);
                 end
             end
 
+            `ALU_OP_LOGIC_AND: begin
+                alu_res.res_logic = rs1 & rs2;
+            end
+            `ALU_OP_LOGIC_OR: begin
+                alu_res.res_logic = rs1 | rs2;
+            end
+            `ALU_OP_LOGIC_XOR: begin
+                alu_res.res_logic = rs1 ^ rs2;
+            end
 
-            default: ;
+            `ALU_OP_SHAMT_CR: begin  // $signed + >>> is signed shamt
+                alu_res.res_shamt = $unsigned($signed(rs1) >>> rs2[4:0]);
+            end
+            `ALU_OP_SHAMT_LR: begin
+                alu_res.res_shamt = rs1 >> rs2[4:0];
+            end
+            `ALU_OP_SHAMT_LL: begin
+                alu_res.res_shamt = rs1 << rs2[4:0];
+            end
+
+            `ALU_OP_ERROR: begin
+                alu_sig.error = `TRUE;
+            end
+            `ALU_OP_PASS: begin
+                alu_sig.pass = `TRUE;
+            end
+            default: begin
+                alu_sig = '0;
+                alu_res = '0;
+            end
         endcase
     end
+
+    //============================================================
+    //alu sel
+    //============================================================
+    always_comb begin
+        case (aluop_I[3:2])
+            2'b11:   alu_O = alu_res.res_logic;
+            2'b00:   alu_O = alu_res.res_count;
+            2'b10:   alu_O = alu_res.res_shamt;
+            2'b01:   alu_O = `DATA_WIDTH_ZERO;
+            default: alu_O = `DATA_WIDTH_ZERO;
+        endcase
+    end
+
+    //===========================================================
+    //alu output assignment
+    //===========================================================
+    assign alu_sig_t_O = alu_sig;
 endmodule

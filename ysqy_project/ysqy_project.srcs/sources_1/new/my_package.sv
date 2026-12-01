@@ -1,4 +1,17 @@
 package my_package;
     typedef logic [31:0] dualwords;
     typedef logic signal;
+
+    typedef struct packed {
+        dualwords res_logic;
+        dualwords res_shamt;
+        dualwords res_count;
+    } result_t;
+
+    typedef struct packed {
+        signal cmp;
+        signal zero;
+        signal pass;
+        signal error;
+    } signal_t;
 endpackage
