@@ -68,7 +68,8 @@ module decoder (
             mem_write   = `FALSE;
             pc_branch   = `FALSE; // pc_branch means write back to the pc (but may not at WB)
             sign_flag   = `FALSE;
-            cmp_flag    = `FALSE;
+            cmp_flag    = `FALSE;   // the cmp flag is in opcode_common, it would be used to identify 
+                                    // the use of the cmp result.
             imm         = `DATA_WIDTH_ZERO;
         end else if (rst != 1) begin
             case (opcode)

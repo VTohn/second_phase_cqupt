@@ -14,4 +14,15 @@ package my_package;
         signal pass;
         signal error;
     } signal_t;
+
+    typedef struct packed {
+        signal alusc_imm;
+        signal mem_to_reg;
+        signal reg_write;
+        signal mem_read;
+        signal mem_write;
+        signal pc_branch;
+        signal sign_flag;
+        signal cmp_flag;
+    } decode_signal_t;
 endpackage
