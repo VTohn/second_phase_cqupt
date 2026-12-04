@@ -16,7 +16,7 @@ module pc_counter (
             case (stall_flag_i)
                 `FALSE: begin
                     if (pc_jump_sign_i == `TRUE) begin
-                        pc_output <= pc_jump_i;
+                        pc_output <= pc_jump_i + 32'h00000004;
                     end else if (pc_jump_sign_i == `FALSE) begin
                         pc_output <= pc_output + 32'h00000004;
                     end

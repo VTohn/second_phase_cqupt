@@ -1,277 +1,193 @@
 `timescale 1ns / 1ps
-`include "defines.vh"
+`include "./defines.vh"
 
+//3. **分支条件及访存种类未通过译码端口传出。**  TODO: THIS IS A PROBLEM
 module decoder (
-    input [`DATA_WIDTH-1 : 0] inst_i,
-    input rst,
-    output logic [3 : 0] aluop,
-    output logic alusc_imm,
-    output logic mem_to_reg,
-    output logic reg_write,
-    output logic mem_read,
-    output logic mem_write,
-    output logic pc_branch,
-    output logic sign_flag,
-    output logic cmp_flag,
-    output logic [`DATA_WIDTH -1 : 0] imm,
-    output logic rs1_o,
-    output logic rs2_o,
-    output logic rd_o
+    input  my_package::dualwords             inst_I,
+    input  my_package::signal                rst,
+    output logic                       [3:0] aluop_O,
+    output my_package::dualwords             imm_O,
+    output logic                       [4:0] rs1_O,          // this is the address of the GPR
+    output logic                       [4:0] rs2_O,
+    output logic                       [4:0] rd_O,
+    output my_package::decode_signal_t       decode_sig_t_O  // the combitation of the signals.
 );
-
-    wire [6:0] opcode;
-    assign opcode = inst_i[6:0];
-
-    wire [4:0] rs1, rs2, rd;
-    wire [2:0] funct3;
-    assign rs1 = inst_i[19:15];
-    assign rs2 = inst_i[24:20];
-    assign rd = inst_i[11:7];
-    assign funct3 = inst_i[14:12];
-
-    // the decode of R_type
-    wire [6:0] funct7;
-    assign funct7 = inst_i[31:25];
-
-    // the decode of I_type
-    wire [`DATA_WIDTH -1 : 0] imm_i;
-    assign imm_i = {{21{inst_i[31]}}, inst_i[30:20]};
-
-    // the decode of S_type
-    wire [`DATA_WIDTH -1 : 0] imm_s;
-    assign imm_s = {{21{inst_i[31]}}, inst_i[30:25], inst_i[11:7]};
-
-    // the decode of B_type
-    wire [`DATA_WIDTH -1 : 0] imm_b;
-    assign imm_b = {{20{inst_i[31]}}, inst_i[7], inst_i[30:25], inst_i[11:8], 1'b0};
-
-    // the decode of U_type
-    wire [`DATA_WIDTH -1 : 0] imm_u;
-    assign imm_u = {inst_i[31:12], {12{1'b0}}};
-
-    // the decode of J_type
-    wire [`DATA_WIDTH -1 : 0] imm_j;
-    assign imm_j = {
-        {12{inst_i[31]}}, inst_i[19:12], inst_i[20], inst_i[30:25], inst_i[24:21], 1'b0
-    };
-
     // verilog_format: off
+    logic [6:0] opcode, funct7;
+    logic [2:0] funct3;
+    my_package::dualwords imm_i, imm_s, imm_b, imm_u, imm_j, shamt;
+    my_package::decode_signal_t decode_sig;
 
-    always_comb begin                   // TODO: COMPLETE THE **ALUOP** **SIGN_FLAG** **CMP_FLAG**
-                                        // OR MAYBE I'LL ADD A NEW PACKAGE TO MANAGE THESE SHIT
-        if (rst == 1) begin
-            aluop       = `ALU_OP_PASS;
-            alusc_imm   = `FALSE;
-            mem_to_reg  = `FALSE;
-            reg_write   = `FALSE; // reg_write means write back to the GLPs
-            mem_read    = `FALSE;
-            mem_write   = `FALSE;
-            pc_branch   = `FALSE; // pc_branch means write back to the pc (but may not at WB)
-            sign_flag   = `FALSE;
-            cmp_flag    = `FALSE;   // the cmp flag is in opcode_common, it would be used to identify 
-                                    // the use of the cmp result.
-            imm         = `DATA_WIDTH_ZERO;
-        end else if (rst != 1) begin
+    //===========================================================
+    //instruction fields
+    //===========================================================
+    assign opcode = inst_I[6:0];
+    assign funct3 = inst_I[14:12];
+    assign funct7 = inst_I[31:25];
+
+    //===========================================================
+    //immediate extension
+    //===========================================================
+    assign imm_i = {{20{inst_I[31]}}, inst_I[31:20]};
+    assign imm_s = {{20{inst_I[31]}}, inst_I[31:25], inst_I[11:7]};
+    assign imm_b = {{19{inst_I[31]}}, inst_I[31], inst_I[7], inst_I[30:25], inst_I[11:8], 1'b0};
+    assign imm_u = {inst_I[31:12], 12'b0};
+    assign imm_j = {{11{inst_I[31]}}, inst_I[31], inst_I[19:12], inst_I[20], inst_I[30:21], 1'b0};
+    assign shamt = {27'b0, inst_I[24:20]};
+
+    //===========================================================
+    //instruction decode
+    //===========================================================
+    always_comb begin
+        aluop_O    = `ALU_OP_ERROR;
+        imm_O      = '0;
+        decode_sig = '0;        // this is what shouldn't be defined, but it works anyway.
+
+        if (rst == `RST_ENABLE) begin
+            aluop_O = `ALU_OP_PASS;
+        end else if (rst == `RST_DISABLE) begin
             case (opcode)
+                `OP_COMMON_R: begin  // OP: register arithmetic and shifts share one opcode
+                    case (funct7)
+                        7'b0000000: begin
+                            case (funct3)
+                                3'b000: aluop_O = `ALU_OP_COUNT_ADD;    // ADD
+                                3'b001: aluop_O = `ALU_OP_SHAMT_LL;     // SLL
+                                3'b010, 3'b011: begin                   // SLT, SLTU
+                                    aluop_O = `ALU_OP_COUNT_SUB;
+                                    decode_sig.sign_flag = (funct3 == 3'b010); //表达式将有符号无符号区分开来
+                                    decode_sig.cmp_flag  = `TRUE;
+                                end
+                                3'b100: aluop_O = `ALU_OP_LOGIC_XOR;
+                                3'b101: aluop_O = `ALU_OP_SHAMT_LR;     // SRL
+                                3'b110: aluop_O = `ALU_OP_LOGIC_OR;
+                                3'b111: aluop_O = `ALU_OP_LOGIC_AND;
+                                default: aluop_O = `ALU_OP_ERROR;
+                            endcase
+                        end
+                        7'b0100000: begin
+                            case (funct3)
+                                3'b000: aluop_O = `ALU_OP_COUNT_SUB;    // SUB
+                                3'b101: aluop_O = `ALU_OP_SHAMT_CR;     // SRA
+                                default: aluop_O = `ALU_OP_ERROR;
+                            endcase
+                        end
+                        default: aluop_O = `ALU_OP_ERROR;
+                    endcase
+                    decode_sig.reg_write = (aluop_O != `ALU_OP_ERROR);  // 只要没有错误都会读GPR
+                end
 
-                `OP_COMMON_R: begin
-                    if (funct3 == 3'b000 && funct7 == 7'b0000000) begin
-                        aluop       = `ALU_OP_COUNT_ADD;
-                        sign_flag   = `FALSE;
-                        cmp_flag  = `FALSE;
-                    end else if (funct3 == 3'b000 && funct7 == 7'b0100000) begin
-                        aluop       = `ALU_OP_COUNT_SUB;
-                        sign_flag   = `FALSE;
-                        cmp_flag  = `FALSE;
-                    end else if (funct3 == 3'b010 && funct7 == 7'b0000000) begin
-                        aluop       = `ALU_OP_COUNT_SUB;
-                        sign_flag   = `TRUE;
-                        cmp_flag  = `FALSE;
-                    end else if (funct3 == 3'b011 && funct7 == 7'b0000000) begin
-                        aluop       = `ALU_OP_COUNT_SUB;
-                        sign_flag   = `FALSE;
-                        cmp_flag  = `FALSE;
-                    end else if (funct3 == 3'b100 && funct7 == 7'b0000000) begin
-                        aluop       = `ALU_OP_LOGIC_XOR;
-                        sign_flag   = `FALSE;
-                        cmp_flag  = `TRUE;
-                    end else if (funct3 == 3'b110 && funct7 == 7'b0000000) begin
-                        aluop       = `ALU_OP_LOGIC_OR;
-                        sign_flag   = `FALSE;
-                        cmp_flag  = `TRUE;
-                    end else if (funct3 == 3'b111 && funct7 == 7'b0000000) begin
-                        aluop       = `ALU_OP_LOGIC_AND;
-                        sign_flag   = `FALSE;
-                        cmp_flag  = `TRUE;
-                    end else begin
-                        aluop       = `ALU_OP_ERROR;
-                        sign_flag   = `FALSE;
-                        cmp_flag  = `FALSE;
+                `OP_COMMON_I: begin  // OP-IMM: only shifts interpret imm[11:5] as funct7
+                    case (funct3)
+                        3'b000: aluop_O = `ALU_OP_COUNT_ADD;            // ADDI
+                        3'b001: begin                                   // SLLI
+                            if (funct7 == 7'b0000000) aluop_O = `ALU_OP_SHAMT_LL;   //the else?
+                        end
+                        3'b010, 3'b011: begin                           // SLTI, SLTIU
+                            aluop_O = `ALU_OP_COUNT_SUB;
+                            decode_sig.sign_flag = (funct3 == 3'b010);  // same to the COMMON_R
+                            decode_sig.cmp_flag  = `TRUE;
+                        end
+                        3'b100: aluop_O = `ALU_OP_LOGIC_XOR;
+                        3'b101: begin                                   // SRLI, SRAI
+                            case (funct7)
+                                7'b0000000: aluop_O = `ALU_OP_SHAMT_LR;
+                                7'b0100000: aluop_O = `ALU_OP_SHAMT_CR;
+                                default: aluop_O = `ALU_OP_ERROR;
+                            endcase
+                        end
+                        3'b110: aluop_O = `ALU_OP_LOGIC_OR;
+                        3'b111: aluop_O = `ALU_OP_LOGIC_AND;
+                        default: aluop_O = `ALU_OP_ERROR;
+                    endcase
+                    if (aluop_O != `ALU_OP_ERROR) begin
+                        decode_sig.reg_write = `TRUE;
+                        decode_sig.alusc_imm = `TRUE;
+                        imm_O = ((funct3 == 3'b001) || (funct3 == 3'b101)) ? shamt : imm_i;
                     end
-                    alusc_imm   = `FALSE;
-                    mem_to_reg  = `FALSE;
-                    reg_write   = `TRUE;
-                    mem_read    = `FALSE;
-                    mem_write   = `FALSE;
-                    pc_branch   = `FALSE;
-                    imm         = `DATA_WIDTH_ZERO;
                 end
 
-                `OP_COMMON_I: begin
-                    if (funct3 == 3'b000) begin
-                        aluop = `ALU_OP_COUNT_ADD;
-                        sign_flag = `FALSE;
-                        cmp_flag  = `FALSE;
-                    end else if (funct3 == 3'b010) begin
-                        aluop = `ALU_OP_COUNT_SUB;
-                        sign_flag = `TRUE;
-                        cmp_flag  = `FALSE;
-                    end else if (funct3 == 3'b011) begin
-                        aluop = `ALU_OP_COUNT_SUB;
-                        sign_flag = `FALSE;
-                        cmp_flag = `FALSE;
-                    end else if (funct3 == 3'b100) begin
-                        aluop = `ALU_OP_LOGIC_XOR;
-                        sign_flag = `FALSE;
-                        cmp_flag = `FALSE;
-                    end
-
-                    alusc_imm   = `TRUE;
-                    mem_to_reg  = `FALSE;
-                    reg_write   = `TRUE;
-                    mem_read    = `FALSE;
-                    mem_write   = `FALSE;
-                    pc_branch   = `FALSE;
-                    imm         = imm_i;
+                `OP_LUI_U: begin  // LUI writes imm directly, bypassing the ALU result
+                    aluop_O = `ALU_OP_PASS;
+                    imm_O   = imm_u;
+                    decode_sig.alusc_imm = `TRUE;
+                    decode_sig.reg_write = `TRUE;
                 end
 
-                `OP_SHAMT_R: begin
-                    if (funct3 == 3'b001 && inst_i[31:25] == 7'b0000000)        aluop = `ALU_OP_SHAMT_LL;
-                    else if (funct3 == 3'b101 && inst_i[31:25] == 7'b0000000)   aluop = `ALU_OP_SHAMT_LR;
-                    else if (funct3 == 3'b101 && inst_i[31:25] == 7'b0100000)   aluop = `ALU_OP_SHAMT_CR;
-                    else                                                        aluop = `ALU_OP_ERROR;
-                    alusc_imm   = `FALSE;
-                    mem_to_reg  = `FALSE;
-                    reg_write   = `TRUE;
-                    mem_read    = `FALSE;
-                    mem_write   = `FALSE;
-                    pc_branch   = `FALSE;
-                    imm         = `DATA_WIDTH_ZERO;
-                end
-
-                `OP_SHAMT_I: begin
-                    if (funct3 == 3'b001 && inst_i[31:25] == 7'b0000000)        aluop = `ALU_OP_SHAMT_LL;
-                    else if (funct3 == 3'b101 && inst_i[31:25] == 7'b0000000)   aluop = `ALU_OP_SHAMT_LR;
-                    else if (funct3 == 3'b101 && inst_i[31:25] == 7'b0100000)   aluop = `ALU_OP_SHAMT_CR;
-                    else                                                        aluop = `ALU_OP_ERROR;
-                    alusc_imm   = `TRUE;
-                    mem_to_reg  = `FALSE;
-                    reg_write   = `TRUE;
-                    mem_read    = `FALSE;
-                    mem_write   = `FALSE;
-                    pc_branch   = `FALSE;
-                    imm         = imm_i;
-                end
-
-                `OP_LUI_U: begin
-                    aluop       = `ALU_OP_PASS;
-                    alusc_imm   = `TRUE;
-                    mem_to_reg  = `FALSE;
-                    reg_write   = `TRUE;
-                    mem_read    = `FALSE;
-                    mem_write   = `FALSE;
-                    pc_branch   = `FALSE;
-                    imm         = imm_u;
-                end
-
-                `OP_AUIPC_U: begin
-                    aluop       = `ALU_OP_PASS;
-                    alusc_imm   = `FALSE;
-                    mem_to_reg  = `FALSE;
-                    reg_write   = `TRUE;
-                    mem_read    = `FALSE;
-                    mem_write   = `FALSE;
-                    pc_branch   = `FALSE;
-                    imm         = imm_u;
+                `OP_AUIPC_U: begin  // AUIPC uses PC as ALU operand 1
+                    aluop_O = `ALU_OP_COUNT_ADD;
+                    imm_O   = imm_u;
+                    decode_sig.alusc_imm = `TRUE;
+                    decode_sig.reg_write = `TRUE;
                 end
 
                 `OP_LOAD_I: begin
-                    aluop       = `ALU_OP_COUNT_ADD;
-                    alusc_imm   = `TRUE;
-                    mem_to_reg  = `FALSE;
-                    reg_write   = `FALSE;
-                    mem_read    = `TRUE;
-                    mem_write   = `FALSE;
-                    pc_branch   = `FALSE;
-                    imm         = imm_i;
+                    case (funct3)
+                        3'b000, 3'b001, 3'b010, 3'b100, 3'b101: begin // LB, LH, LW, LBU, LHU
+                            aluop_O = `ALU_OP_COUNT_ADD;
+                            imm_O   = imm_i;
+                            decode_sig.alusc_imm  = `TRUE;
+                            decode_sig.mem_to_reg = `TRUE;
+                            decode_sig.reg_write  = `TRUE;
+                            decode_sig.mem_read   = `TRUE;
+                        end
+                        default: aluop_O = `ALU_OP_ERROR;
+                    endcase
                 end
 
                 `OP_SAVE_S: begin
-                    aluop       = `ALU_OP_COUNT_ADD;
-                    alusc_imm   = `TRUE;
-                    mem_to_reg  = `FALSE;
-                    reg_write   = `FALSE;
-                    mem_read    = `FALSE;
-                    mem_write   = `TRUE;
-                    pc_branch   = `FALSE;
-                    imm         = imm_s;
+                    case (funct3)
+                        3'b000, 3'b001, 3'b010: begin // SB, SH, SW
+                            aluop_O = `ALU_OP_COUNT_ADD;
+                            imm_O   = imm_s;
+                            decode_sig.alusc_imm = `TRUE;
+                            decode_sig.mem_write = `TRUE;
+                        end
+                        default: aluop_O = `ALU_OP_ERROR;
+                    endcase
                 end
 
-                `OP_BRCH_B: begin
-                    aluop       = `ALU_OP_COUNT_SUB;
-                    alusc_imm   = `FALSE;
-                    mem_to_reg  = `FALSE;
-                    reg_write   = `FALSE; // reg_write means write back to the GLPs
-                    mem_read    = `FALSE;
-                    mem_write   = `FALSE;
-                    pc_branch   = `TRUE; // pc_branch means write back to the pc (but may not at WB)
-                    imm         = imm_b;
+                `OP_BRCH_B: begin  // Branch logic uses funct3 and the ALU zero/cmp flags
+                    case (funct3)
+                        3'b000, 3'b001, 3'b100, 3'b101, 3'b110, 3'b111: begin
+                            aluop_O = `ALU_OP_COUNT_SUB;
+                            imm_O   = imm_b;
+                            decode_sig.pc_branch = `TRUE;
+                            decode_sig.sign_flag = (funct3 == 3'b100) || (funct3 == 3'b101);
+                        end
+                        default: aluop_O = `ALU_OP_ERROR;
+                    endcase
                 end
 
-                `OP_JAL_J: begin
-                    aluop       = `ALU_OP_PASS;
-                    alusc_imm   = `FALSE;
-                    mem_to_reg  = `FALSE;
-                    reg_write   = `FALSE; // reg_write means write back to the GLPs
-                    mem_read    = `FALSE;
-                    mem_write   = `FALSE;
-                    pc_branch   = `TRUE; // pc_branch means write back to the pc (but may not at WB)
-                    imm         = imm_j;
+                `OP_JAL_J: begin  // Jump target is PC + imm; writeback is PC + 4
+                    aluop_O = `ALU_OP_PASS;
+                    imm_O   = imm_j;
+                    decode_sig.pc_branch = `TRUE;
+                    decode_sig.reg_write = `TRUE;
                 end
 
-                `OP_JALR_I: begin
-                    aluop       = `ALU_OP_PASS;
-                    alusc_imm   = `FALSE;
-                    mem_to_reg  = `FALSE;
-                    reg_write   = `FALSE; // reg_write means write back to the GLPs
-                    mem_read    = `FALSE;
-                    mem_write   = `FALSE;
-                    pc_branch   = `TRUE; // pc_branch means write back to the pc (but may not at WB)
-                    imm         = imm_i;
+                `OP_JALR_I: begin  // Clear bit 0 of rs1 + imm in the next-PC logic
+                    if (funct3 == 3'b000) begin
+                        aluop_O = `ALU_OP_COUNT_ADD;
+                        imm_O   = imm_i;
+                        decode_sig.alusc_imm = `TRUE;
+                        decode_sig.pc_branch = `TRUE;
+                        decode_sig.reg_write = `TRUE;
+                    end
                 end
 
-                default: begin
-                    aluop       = `ALU_OP_ERROR;
-                    alusc_imm   = `FALSE;
-                    mem_to_reg  = `FALSE;
-                    reg_write   = `FALSE; // reg_write means write back to the GLPs
-                    mem_read    = `FALSE;
-                    mem_write   = `FALSE;
-                    pc_branch   = `FALSE; // pc_branch means write back to the pc(but may not at WB)
-                    imm         = `DATA_WIDTH_ZERO;
-                end
+                default: aluop_O = `ALU_OP_ERROR;
             endcase
-        end else begin
-            aluop       = `ALU_OP_ERROR;
-            alusc_imm   = `FALSE;
-            mem_to_reg  = `FALSE;
-            reg_write   = `FALSE; // reg_write means write back to the GLPs
-            mem_read    = `FALSE;
-            mem_write   = `FALSE;
-            pc_branch   = `FALSE; // pc_branch means write back to the pc (but may not at WB)
-            imm         = `DATA_WIDTH_ZERO;
         end
     end
-// verilog_format: on
 
+    //===========================================================
+    //decoder output assignment
+    //===========================================================
+    assign rs1_O = inst_I[19:15];
+    assign rs2_O = inst_I[24:20];
+    assign rd_O  = inst_I[11:7];
+    assign decode_sig_t_O = decode_sig;
+
+    // verilog_format: on
 endmodule

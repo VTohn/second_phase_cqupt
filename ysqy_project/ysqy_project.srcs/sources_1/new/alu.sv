@@ -4,8 +4,9 @@ module alu (
     input [3:0] aluop_I,
     input signal sign_flag_I,
     input signal cpm_flag_I,  // TODO: THIS WONT BE USED, SO IT WILL BE DELETE SOMEDAY
-                              // NO IT SHOULDNT BE DELETED, IF CPM HAPPENS,
+                              // TODO: **NO** IT SHOULD NOT BE DELETED. IF CPM HAPPENS,
                               // THE RESULT IS THE 32BITS CPM (LOGIC) RESULT.
+                              // I SHOULD SPECIFY THE LOGIC.
     input signal alurs_imm_I,
     input dualwords rs1_I,
     input dualwords rs2_I,
