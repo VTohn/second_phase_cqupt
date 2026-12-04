@@ -45,8 +45,3 @@
 `define SRA 6'b100010;
 `define OR 6'b100011;
 `define AND 6'b100100;
-`
-`
-`
-`
-`

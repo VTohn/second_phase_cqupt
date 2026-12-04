@@ -47,13 +47,15 @@ module alu (
             `ALU_OP_COUNT_SUB: begin  // rs1 < rs2 -> cmp = 1;
                 if (sign_flag_I == `TRUE) begin
                     alu_res.res_count = rs1 + (~rs2 + 1'b1);
-                    alu_sig.cmp = $signed(rs1) <
-                        $signed(rs2);  // cmp 指令的输出是三十二位0/1>
-                    alu_sig.zero = (alu_res.res_count == '0);
+                    alu_sig.cmp       = ($signed(rs1) < $signed(rs2));
+                    alu_sig.zero      = (alu_res.res_count == '0);
                 end else if (sign_flag_I == `FALSE) begin
                     alu_res.res_count = $unsigned(rs1) - $unsigned(rs2);
-                    alu_sig.cmp       = $unsigned(rs1) < $unsigned(rs2);
+                    alu_sig.cmp       = ($unsigned(rs1) < $unsigned(rs2));
                     alu_sig.zero      = (alu_res.res_count == '0);
+                end
+                if (cpm_flag_I == `TRUE) begin
+                    alu_res.res_count = {31'b0, alu_sig.cmp};
                 end
             end
 
