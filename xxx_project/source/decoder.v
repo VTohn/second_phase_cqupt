@@ -31,3 +31,4 @@ module decoder (input [31:0] instr, output reg [5:0] opcode, output reg [4:0] rs
 
 
     end
+endmodule

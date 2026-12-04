@@ -6,3 +6,5 @@ always @(*) begin
             end else begin
             ALU_input = reg_data; //选择寄存器数据作为ALU输入
         end
+    end
+endmodule

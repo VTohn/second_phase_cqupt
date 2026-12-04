@@ -14,3 +14,4 @@ module register (input clk, rst, reg_write,
             reg_file[rd_addr] <= rd_data;
         end
     end
+endmodule
