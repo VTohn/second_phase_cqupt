@@ -1,0 +1,61 @@
+`include "./defines.vh"
+import my_package::*;
+module regfiles (
+    input [4:0] addr1_i,
+    input [4:0] addr2_i,
+    input dualwords write_data_i,
+    input [4:0] write_addr_i,
+    input en,
+    input rst,
+    input clk,
+    output dualwords rs1_o,
+    output dualwords rs2_o
+);
+    dualwords registers[32];
+
+    always_ff @(posedge clk or posedge rst) begin
+
+        registers[0] <= `DATA_WIDTH_ZERO;  // $0 should always be 0
+
+        if (rst == `TRUE) begin
+            for (int i = 0; i < 32; i = i + 1) registers[i] <= `DATA_WIDTH_ZERO;
+
+        end else if (rst == `FALSE) begin
+            if (en == `TRUE) begin
+                registers[write_addr_i] <= (write_addr_i == 0) ? `DATA_WIDTH_ZERO : write_data_i;
+            end else if (en == `FALSE) begin
+                registers[write_addr_i] <= registers[write_addr_i];
+            end
+
+        end
+    end
+
+    always_ff @(posedge clk or posedge rst) begin
+
+        if (rst == `TRUE) begin
+            rs1_o <= `DATA_WIDTH_ZERO;
+            rs2_o <= `DATA_WIDTH_ZERO;
+
+        end else if (rst == `FALSE) begin
+
+            if (addr1_i == '0 && addr2_i != '0) begin
+                rs1_o <= `DATA_WIDTH_ZERO;
+                rs2_o <= registers[addr2_i];
+            end else if (addr1_i != '0 && addr2_i == '0) begin
+                rs1_o <= registers[addr1_i];
+                rs2_o <= `DATA_WIDTH_ZERO;
+            end else if (addr1_i == '0 && addr2_i == '0) begin
+                rs1_o <= `DATA_WIDTH_ZERO;
+                rs2_o <= `DATA_WIDTH_ZERO;
+            end else if (addr1_i != '0 && addr2_i != '0) begin
+                rs1_o <= registers[addr1_i];
+                rs2_o <= registers[addr2_i];
+            end else begin
+                rs1_o <= registers[addr1_i];
+                rs2_o <= registers[addr2_i];
+            end
+
+        end
+    end
+
+endmodule
