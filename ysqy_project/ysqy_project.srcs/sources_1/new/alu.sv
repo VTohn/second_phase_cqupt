@@ -95,7 +95,13 @@ module alu (
     //============================================================
     always_comb begin
         case (aluop_I[3:2])
-            2'b11:   alu_O = alu_res.res_logic;
+            2'b11: begin
+                if (cpm_flag_I == `TRUE) begin
+                    alu_O = {32{alu_sig.cmp}};
+                end else if (cpm_flag_I == `FALSE) begin
+                    alu_O = alu_res.res_logic;
+                end else alu_O = `DATA_WIDTH_ZERO;
+            end
             2'b00:   alu_O = alu_res.res_count;
             2'b10:   alu_O = alu_res.res_shamt;
             2'b01:   alu_O = `DATA_WIDTH_ZERO;
