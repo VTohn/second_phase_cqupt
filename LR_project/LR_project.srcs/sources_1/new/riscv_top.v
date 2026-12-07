@@ -19,6 +19,6 @@ module riscv_top(
     wire [2:0]  funct3;
     wire [6:0]  funct7;
     wire        reg_write, alu_src, mem_write, mem_read, branch;
-    wire [1:0]  alu_op;      //粗粒度指令
+    wire [1:0]  alu_op;      //粗粒度指令，确定指令类型
 
 endmodule

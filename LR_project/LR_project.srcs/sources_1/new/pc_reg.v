@@ -3,7 +3,8 @@
 module pc_reg(
         input clk, rst_n, 
         input [31:0] pc_next,
-        output reg [31:0] pc);
+        output reg [31:0] pc
+        );
         
     always @(posedge clk or negedge rst_n)  begin
         if (!rst_n) pc <= 32'h0;
@@ -11,4 +12,4 @@ module pc_reg(
     end
 endmodule
 
-//	PC£º¸´Î»ÇåÁã¡¢·ÖÖ§Ìø×ª¡¢pc +4
+//	PCï¼šå¤ä½æ¸…é›¶ã€åˆ†æ”¯è·³è½¬ã€pc +4
