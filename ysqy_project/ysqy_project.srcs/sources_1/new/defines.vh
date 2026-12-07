@@ -50,6 +50,10 @@
 `define LS_WORD                     2'b01   // one word is 16 bits
 `define LS_DUALWORDS                2'b10
 
+// FSM          状态的定义
+`define S_IDLE                      1'b0
+`define S_PROCESS                   1'b1
+
 // BUS总线      的定义
 `define DATA_WIDTH          32
 `define DATA_WIDTH_ZERO     32'h00000000
