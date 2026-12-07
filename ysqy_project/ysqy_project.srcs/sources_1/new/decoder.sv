@@ -81,7 +81,7 @@ module decoder (
                     case (funct3)
                         3'b000: aluop_O = `ALU_OP_COUNT_ADD;            // ADDI
                         3'b001: begin                                   // SLLI
-                            if (funct7 == 7'b0000000) aluop_O = `ALU_OP_SHAMT_LL;   //the else?
+                            if (funct7 == 7'b0000000) aluop_O = `ALU_OP_SHAMT_LL;
                         end
                         3'b010, 3'b011: begin                           // SLTI, SLTIU
                             aluop_O = `ALU_OP_COUNT_SUB;
@@ -122,27 +122,29 @@ module decoder (
                 end
 
                 `OP_LOAD_I: begin
-                    case (funct3)
-                        3'b000, 3'b001, 3'b010, 3'b100, 3'b101: begin // LB, LH, LW, LBU, LHU
                             aluop_O = `ALU_OP_COUNT_ADD;
                             imm_O   = imm_i;
                             decode_sig.alusc_imm  = `TRUE;
                             decode_sig.mem_to_reg = `TRUE;
                             decode_sig.reg_write  = `TRUE;
                             decode_sig.mem_read   = `TRUE;
-                        end
+                    case (funct3)
+                        3'b000, 3'b100: decode_sig.mem_l = `LS_BYTE;    // LB, LBU
+                        3'b001, 3'b101: decode_sig.mem_l = `LS_WORD;    // LH, LHU
+                        3'b010: decode_sig.mem_l = `LS_DUALWORDS;   // LW
                         default: aluop_O = `ALU_OP_ERROR;
                     endcase
                 end
 
                 `OP_SAVE_S: begin
-                    case (funct3)
-                        3'b000, 3'b001, 3'b010: begin // SB, SH, SW
                             aluop_O = `ALU_OP_COUNT_ADD;
                             imm_O   = imm_s;
                             decode_sig.alusc_imm = `TRUE;
                             decode_sig.mem_write = `TRUE;
-                        end
+                    case (funct3)
+                        3'b000: decode_sig.mem_l = `LS_BYTE;    // SB
+                        3'b001: decode_sig.mem_l = `LS_WORD;    // SH
+                        3'b010: decode_sig.mem_l = `LS_DUALWORDS;   // SW
                         default: aluop_O = `ALU_OP_ERROR;
                     endcase
                 end

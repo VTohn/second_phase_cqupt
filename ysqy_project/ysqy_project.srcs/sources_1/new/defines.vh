@@ -46,8 +46,8 @@
 `define ALU_OP_ERROR                4'b0111
 
 // LOAD/ SAVE   长度的定义
-`define LS_BYTE                     2'b00
-`define LS_WORD                     2'b01
+`define LS_BYTE                     2'b00   // one byte is 8 bits
+`define LS_WORD                     2'b01   // one word is 16 bits
 `define LS_DUALWORDS                2'b10
 
 // BUS总线      的定义

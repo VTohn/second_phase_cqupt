@@ -5,7 +5,7 @@ module regfiles (
     input [4:0] addr2_i,
     input dualwords write_data_i,
     input [4:0] write_addr_i,
-    input en,
+    input reg_write,
     input rst,
     input clk,
     output dualwords rs1_o,
@@ -21,9 +21,9 @@ module regfiles (
             for (int i = 0; i < 32; i = i + 1) registers[i] <= `DATA_WIDTH_ZERO;
 
         end else if (rst == `FALSE) begin
-            if (en == `TRUE) begin
+            if (reg_write == `TRUE) begin
                 registers[write_addr_i] <= (write_addr_i == 0) ? `DATA_WIDTH_ZERO : write_data_i;
-            end else if (en == `FALSE) begin
+            end else if (reg_write == `FALSE) begin
                 registers[write_addr_i] <= registers[write_addr_i];
             end
 
