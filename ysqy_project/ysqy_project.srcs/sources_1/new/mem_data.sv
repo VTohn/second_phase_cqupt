@@ -15,24 +15,24 @@ import my_package::*;
 // TODO: 关于存储/加载的字长，还没有实现。
 //==================================================================
 module mem_data #(
-    parameter DEPTH = 32'd256
+    parameter dualwords DEPTH = 32'd256
 ) (
-    input dualwords   addr_i,   // addr_i是输入。如果有读写信号就是地址，如果没有就是一般通过数据
-    input dualwords wdata,      // write_data
-    input signal mem_read_i,
-    input signal mem_write_i,
-    input signal sl_done,       // save/ load 结束的标志，从外部传来
-    input mem_lenth mem_lenth_i,
-    input signal load_signed,
+    input dualwords     addr_i,     // addr_i是输入。如果有读写信号就是地址，如果没有就是一般通过数据
+    input dualwords     wdata,      // write_data
+    input signal        mem_read_i,
+    input signal        mem_write_i,
+    input signal        sl_done,    // save/ load 结束的标志，从外部传来
+    input mem_lenth     mem_lenth_i,
+    input signal        load_signed,
     input clk,
     input rst,
-    output dualwords data_o,
-    output signal stall_o,
-    output data_trap_t traps_o  // shouldn't be assigned in always bock.
+    output dualwords    data_o,
+    output signal       stall_o,
+    output data_trap_t  traps_o     // shouldn't be assigned in always bock.
 );
 // verilog_format: on
 
-    dualwords mem[256];
+    dualwords mem[DEPTH];
     initial mem = '{default: '0};
 
     //===========================================
@@ -87,14 +87,17 @@ module mem_data #(
         if (mem_read_i == `TRUE) begin
 
             case (mem_lenth_i)  // 这里的语法：选择枝为长度。三目运算符选择是否有符号。
+
                 `LS_BYTE:
                 rdata <= ( load_signed == `TRUE ) ?
                     { { 24{ mem[addr_i][`LS_BYTE + 1] } } , mem[addr_i][`LS_BYTE : 0] } :
                     { 24'h0000 , mem[addr_i][`LS_BYTE : 0] } ;
+
                 `LS_WORD:
                 rdata <= ( load_signed == `TRUE ) ?
                     { { 16{ mem[addr_i][`LS_WORD + 1] } } , mem[addr_i][`LS_WORD : 0] } :
                     { 16'h0000 , mem[addr_i][`LS_WORD : 0] } ;
+
                 `LS_DUALWORDS: rdata <= mem[addr_i];
                 default: rdata = `DATA_WIDTH_ZERO;
             endcase
@@ -104,8 +107,11 @@ module mem_data #(
         if (mem_write_i == `TRUE) begin
 
             case (mem_lenth_i)
+
                 `LS_BYTE: mem[addr_i][`LS_BYTE : 0] = wdata[`LS_BYTE : 0];
+
                 `LS_WORD: mem[addr_i][`LS_WORD : 0] = wdata[`LS_WORD : 0];
+
                 `LS_DUALWORDS: mem[addr_i][`LS_DUALWORDS : 0] = wdata[`LS_DUALWORDS : 0];
                 default: mem[addr_i] = `DATA_WIDTH_ZERO;
             endcase

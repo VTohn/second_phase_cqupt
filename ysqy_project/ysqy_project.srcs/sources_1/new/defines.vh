@@ -1,7 +1,6 @@
 // verilog_format: off
 
 // 全局逻辑     的定义
-
 `define RST_ENABLE      1'b1
 `define RST_DISABLE     1'b0
 `define TRUE            1'b1
