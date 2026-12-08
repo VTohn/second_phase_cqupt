@@ -12,7 +12,7 @@ module decoder (input [31:0] instr, output reg [6:0] opcode, output reg [4:0] rs
         end else if(opcode == 7'b0100011) begin //S型指令
             rs1 = instr[19:15];
                         rs2 = instr[24:20];
-            imm = {{20{instr[31]}}, instr[31:25], instr[11:7]}
+            imm = {{20{instr[31]}}, instr[31:25], instr[11:7]};
         end else if(opcode == 7'b1100011) begin //B型指令
             rs1 = instr[19:15];
             rs2 = instr[24:20];
@@ -30,6 +30,7 @@ module decoder (input [31:0] instr, output reg [6:0] opcode, output reg [4:0] rs
             rs2 = instr[24:20];
             rd = instr[11:7];
         end
+    end
 
     
 endmodule
