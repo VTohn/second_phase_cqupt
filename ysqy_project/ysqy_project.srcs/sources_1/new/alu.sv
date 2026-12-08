@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 import my_package::*;
 `include "./defines.vh"
 module alu (

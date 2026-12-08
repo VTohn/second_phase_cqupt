@@ -3,17 +3,15 @@ import my_package::*;
 `include "/data/program/second_phase_cqupt/ysqy_project/ysqy_project.srcs/sources_1/new/defines.vh"
 
 module testbench;
-    logic [31:0] a, b;
-    wire [31:0] result;
     logic rst;
     logic clk;
 
     dualwords inst_addr;
 
     pc_counter u_pc_counter (
-        .pc_jump_i     (`FALSE),
+        .pc_jump_i     (`DATA_WIDTH_ZERO),
         .pc_jump_sign_i(`FALSE),
-        .stall_flag_i  (stall_flag_i),
+        .stall_flag_i  (`FALSE),
         .clk           (clk),
         .rst           (rst),
         .pc_output     (inst_addr)
@@ -28,10 +26,10 @@ module testbench;
 
     logic [4:0] rs1_addr;
     logic [4:0] rs2_addr;
+    logic [4:0] rd_addr;
     decode_signal_t decode_signal;
     logic [3:0] aluop;
     dualwords imm_data;
-    decode_signal_t decode_sig;
 
     decoder u_decoder (
         .inst_I        (inst_data),
@@ -40,17 +38,20 @@ module testbench;
         .imm_O         (imm_data),
         .rs1_O         (rs1_addr),
         .rs2_O         (rs2_addr),
-        .rd_O          (rd_O),
-        .decode_sig_t_O(decode_sig)
+        .rd_O          (rd_addr),
+        .decode_sig_t_O(decode_signal)
     );
 
     dualwords rs1_data;
     dualwords rs2_data;
+
+    dualwords alu_res;
+
     regfiles u_regfiles (
         .addr1_i     (rs1_addr),
         .addr2_i     (rs2_addr),
-        .write_data_i(`DATA_WIDTH_ZERO),
-        .write_addr_i(`FALSE),
+        .write_data_i(alu_res),
+        .write_addr_i(rd_addr),
         .reg_write   (`TRUE),
         .rst         (rst),
         .clk         (clk),
@@ -66,18 +67,26 @@ module testbench;
         .rs1_I      (rs1_data),
         .rs2_I      (rs2_data),
         .imm_I      (imm_data),
-        .alu_O      (result),
+        .alu_O      (alu_res),
         .alu_sig_t_O(alu_sig)
     );
 
     initial begin
         integer i;
-        #5;
-        for (i = 1; i <= 20; i++) begin
+        #10;
+        clk = 0;
+
+        for (i = 1; i <= 100; i++) begin
+        
+            if(i==1) rst = 1;
+            if(i==2) rst = 0;
             clk = ~clk;
             #5;
-            $display("%0d + %0d = %0d", rs1_data, rs2_data, result);
+            $display("the regfile: %p", u_regfiles.registers);
         end
+    end
+    initial begin
+        #2000;
         $finish;
     end
 endmodule

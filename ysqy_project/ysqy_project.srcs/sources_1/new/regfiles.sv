@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 `include "./defines.vh"
 import my_package::*;
 module regfiles (
