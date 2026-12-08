@@ -6,7 +6,10 @@ module regfiles (
     input [4:0] addr2_i,
     input dualwords write_data_i,
     input [4:0] write_addr_i,
-    input reg_write,
+    input signal reg_write,
+    input signal rs1rs_pc,
+    input signal rs1_zero,
+    input dualwords pc_data_i,
     input rst,
     input clk,
     output dualwords rs1_o,
@@ -38,6 +41,11 @@ module regfiles (
             rs2_o <= `DATA_WIDTH_ZERO;
 
         end else if (rst == `FALSE) begin
+            if (rs1rs_pc == `TRUE) begin
+                rs1_o <= pc_data_i;
+            end else if (rs1_zero == `TRUE) begin
+                rs1_o <= '0;
+            end
 
             if (addr1_i == '0 && addr2_i != '0) begin
                 rs1_o <= `DATA_WIDTH_ZERO;

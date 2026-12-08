@@ -1,6 +1,14 @@
 `timescale 1ns / 1ps
 `include "./defines.vh"
-
+// 这里有一个问题： 如果是U型指令，AUIPC是rd = pc + (imm20 << 12)
+//                  即：加法或者移位必须在decode阶段被解决
+//                  因为LUI是rd = imm20 << 12，所以我选择让移位在此时被解决
+//      最终行为：如果是U型指令，输出为U型指令的信号。ALUOP为COUNT_ADD，
+//                alurs_imm有效。输出的imm_O为"imm20 << 12"。
+//                ALU 将imm_O作为imm输入，输出的信号里有rs1sr_pc。
+//                如果是LUI，rs1 应为x0, 如果是AUIPC， rs1 应为pc。
+//                ！！：所有对于rs的操作都在regfile中完成
+//
 //3. **分支条件及访存种类未通过译码端口传出。**  TODO: THIS IS A PROBLEM
 module decoder (
     input  my_package::dualwords             inst_I,
@@ -107,18 +115,20 @@ module decoder (
                     end
                 end
 
-                `OP_LUI_U: begin  // LUI writes imm directly, bypassing the ALU result
-                    aluop_O = `ALU_OP_PASS;
-                    imm_O   = imm_u;
+                `OP_LUI_U: begin  // rd = imm20 << 12`，低 12 位清零
+                    aluop_O = `ALU_OP_COUNT_ADD;
+                    imm_O   = imm_u << 12;
                     decode_sig.alusc_imm = `TRUE;
                     decode_sig.reg_write = `TRUE;
+                    decode_sig.rs1_zero = `TRUE;
                 end
 
-                `OP_AUIPC_U: begin  // AUIPC uses PC as ALU operand 1
+                `OP_AUIPC_U: begin  // rd = pc + (imm20 << 12)
                     aluop_O = `ALU_OP_COUNT_ADD;
-                    imm_O   = imm_u;
+                    imm_O   = imm_u << 12;
                     decode_sig.alusc_imm = `TRUE;
                     decode_sig.reg_write = `TRUE;
+                    decode_sig.rs1sr_pc = `TRUE;
                 end
 
                 `OP_LOAD_I: begin
@@ -131,7 +141,7 @@ module decoder (
                     case (funct3)
                         3'b000, 3'b100: decode_sig.mem_l = `LS_BYTE;    // LB, LBU
                         3'b001, 3'b101: decode_sig.mem_l = `LS_WORD;    // LH, LHU
-                        3'b010: decode_sig.mem_l = `LS_DUALWORDS;   // LW
+                        
                         default: aluop_O = `ALU_OP_ERROR;
                     endcase
                 end

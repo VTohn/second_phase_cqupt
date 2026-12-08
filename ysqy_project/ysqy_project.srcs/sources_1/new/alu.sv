@@ -16,6 +16,29 @@ module alu (
     output signal_t alu_sig_t_O
 );
 
+    //==================================================================
+    // 接口契约 / interface contract *Deepseek 核查发现*
+    //-----------------------------------------------------------
+    // cmp_flag_I 由 decoder 置位，只有 SLT/SLTU/SLTI/SLTIU 会拉高：
+    //     cmp_flag_I = 1 : alu_O 是比较结果 0/1
+    //     cmp_flag_I = 0 : alu_O 是运算结果（加减/逻辑/移位）
+    //
+    // 分支比较**不读** alu_O，只从 alu_sig_t_O 取。
+    // 比较位只对 ALU_OP_COUNT_SUB 有效，其余 op 恒为 0：
+    //     alu_sig_t_O.cmp  = rs1 < rs2   （有/无符号由 sign_flag_I 决定）
+    //     alu_sig_t_O.zero = (rs1 - rs2) == 0
+    //
+    // 分支单元的使用方式：
+    //     BLT  = cmp      BGE  = ~cmp
+    //     BLTU = cmp      BGEU = ~cmp   （此时 sign_flag_I 由 decoder 置 0）
+    //     BEQ  = zero     BNE  = ~zero
+    //
+    //     ！！对于分支跳转条件是否成立的判断应该由pc_branch来判断！！
+    //     ！！  pc_branch 应判断所有的PC跳转是否成立             ！！
+    //     
+    //
+    //===================================================================
+
     dualwords rs1, rs2;  // 定义源操作数
     assign rs1 = rs1_I;
 
@@ -99,13 +122,7 @@ module alu (
     always_comb begin
         case (aluop_I[3:2])
             2'b11:   alu_O = alu_res.res_logic;
-            2'b00: begin
-                if (cpm_flag_I == `TRUE) begin
-                    alu_O = {32{alu_sig.cmp}};
-                end else if (cpm_flag_I == `FALSE) begin
-                    alu_O = alu_res.res_count;
-                end else alu_O = `DATA_WIDTH_ZERO;
-            end
+            2'b00:   alu_O = alu_res.res_count;
             2'b10:   alu_O = alu_res.res_shamt;
             2'b01:   alu_O = `DATA_WIDTH_ZERO;
             default: alu_O = `DATA_WIDTH_ZERO;

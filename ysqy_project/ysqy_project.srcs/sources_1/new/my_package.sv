@@ -1,3 +1,4 @@
+// verilog_format: off
 package my_package;
     typedef logic [31:0] dualwords;
     typedef logic signal;
@@ -10,10 +11,10 @@ package my_package;
     } result_t;
 
     typedef struct packed {
-        signal cmp;
-        signal zero;
-        signal pass;
-        signal error;
+        signal cmp;         // 输出比较结果，由pc_branch判断是否跳转
+        signal zero;        // 输出比较结果，由pc_branch判断是否跳转
+        signal pass;        // deocder 会输出ALU_OP_PASS，可以认为死的，但是我并不想删掉它。在顶层连线我会用这个
+        signal error;       // 顶层停机信号
     } signal_t;
 
     typedef struct packed {
@@ -25,6 +26,8 @@ package my_package;
         signal pc_branch;
         signal sign_flag;
         signal cmp_flag;
+        signal rs1sr_pc;
+        signal rs1_zero;
         mem_lenth mem_l;
     } decode_signal_t;
 
@@ -34,3 +37,4 @@ package my_package;
     } data_trap_t;
 
 endpackage
+// verilog_format: on
