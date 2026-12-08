@@ -4,9 +4,10 @@ module regfile(
         input clk, rst_n, we,
         input [4:0] rs1, rs2, rd,
         input [31:0] wd,
-        output [31:0] rd1, rd2);
+        output [31:0] rd1, rd2
+        );
 
-    reg [31:0] rf [0:31];
+    reg [31:0] rf [31:0];         //32¸ö¼Ä´æÆ÷
     integer i;
 
     assign rd1 = (rs1 == 0) ? 32'd0 : rf[rs1];

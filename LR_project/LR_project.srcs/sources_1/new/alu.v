@@ -18,6 +18,7 @@ module alu(
             2'b10: begin                        // R 型指令
                 case (funct3)
                     3'b000: out = funct7[5] ? (a - b) : (a + b); // sub / add
+                                                //funct7[5]为1，减法；为0，加法
                     3'b111: out = a & b;        // and
                     3'b110: out = a | b;        // or
                     default: out = 0;

@@ -16,15 +16,15 @@ module decoder(
 
     output reg  [31:0] imm,
 
-    output reg         reg_write,   // 是否写回寄存器堆
+    output reg         reg_write,  
     output reg         alu_src,     // ALU 第二操作数：0=rs2，1=立即数
-    output reg         mem_write,   // 数据存储器写使能
-    output reg         mem_read,    // 是否把访存结果写回
-    output reg         branch,      // 是否为分支指令
+    output reg         mem_write,   
+    output reg         mem_read,    
+    output reg         branch,      
     output reg  [1:0]  alu_op       // 00=ADD, 01=SUB(用于比较), 10=R 型
 );
 
-    // ---------------- 指令字段切分（连续赋值，避免竞争） ----------------
+    // ---------------- 指令字段切分（连续赋值） ----------------
     assign opcode = instr[6:0];
     assign rs1    = instr[19:15];
     assign rs2    = instr[24:20];
@@ -33,7 +33,6 @@ module decoder(
     assign funct7 = instr[31:25];
 
     // ---------------- 立即数与控制信号 ----------------
-    // 每个分支先给默认值，避免综合出锁存器
     always @(*) begin
         imm        = 32'b0;
         reg_write  = 1'b0;
@@ -54,6 +53,7 @@ module decoder(
             7'b0010011: begin
                 reg_write = 1'b1;
                 alu_src   = 1'b1;
+                alu_op    = 2'b00;
                 imm       = {{20{instr[31]}}, instr[31:20]};
             end
 
@@ -62,6 +62,7 @@ module decoder(
                 reg_write = 1'b1;
                 alu_src   = 1'b1;
                 mem_read  = 1'b1;
+                alu_op    = 2'b00;
                 imm       = {{20{instr[31]}}, instr[31:20]};
             end
 
@@ -69,6 +70,7 @@ module decoder(
             7'b0100011: begin
                 mem_write = 1'b1;
                 alu_src   = 1'b1;   // sw 地址 = rs1 + imm
+                alu_op    = 2'b00;
                 imm       = {{20{instr[31]}}, instr[31:25], instr[11:7]};
             end
 

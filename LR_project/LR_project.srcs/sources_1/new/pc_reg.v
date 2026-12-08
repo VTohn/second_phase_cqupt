@@ -7,9 +7,9 @@ module pc_reg(
         );
         
     always @(posedge clk or negedge rst_n)  begin
-        if (!rst_n) pc <= 32'h0;
+        if (!rst_n) pc <= 32'h0;   //低电平有效
         else pc <= pc_next;
     end
 endmodule
 
-//	PC：复位清零、分支跳转、pc +4
+//	PC：复位清零、pc +4
