@@ -2,7 +2,7 @@
 package my_package;
     typedef logic [31:0] dualwords;
     typedef logic signal;
-    typedef logic [1:0] mem_lenth;
+    typedef logic [4:0] mem_lenth;
 
     typedef struct packed {
         dualwords res_logic;
@@ -28,6 +28,7 @@ package my_package;
         signal cmp_flag;
         signal rs1sr_pc;
         signal rs1_zero;
+        signal load_signed;
         mem_lenth mem_l;
     } decode_signal_t;
 

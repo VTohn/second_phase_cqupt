@@ -46,9 +46,11 @@
 `define ALU_OP_ERROR                4'b0111
 
 // LOAD/ SAVE   长度的定义
-`define LS_BYTE                     2'b00   // one byte is 8 bits
-`define LS_WORD                     2'b01   // one word is 16 bits
-`define LS_DUALWORDS                2'b10
+// 需要注意的是这里所定义的是LEN - 1，
+// 在使用的时候是   mem [LS_BYTE : 0]
+`define LS_BYTE                     5'd7    // one byte is 8 bits
+`define LS_WORD                     5'd15   // one word is 16 bits
+`define LS_DUALWORDS                5'd31
 
 // FSM          状态的定义
 `define S_IDLE                      1'b0

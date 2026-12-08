@@ -139,9 +139,27 @@ module decoder (
                             decode_sig.reg_write  = `TRUE;
                             decode_sig.mem_read   = `TRUE;
                     case (funct3)
-                        3'b000, 3'b100: decode_sig.mem_l = `LS_BYTE;    // LB, LBU
-                        3'b001, 3'b101: decode_sig.mem_l = `LS_WORD;    // LH, LHU
-                        
+                        3'b000: begin // LB
+                            decode_sig.load_signed  = `FALSE;
+                            decode_sig.mem_l        = `LS_BYTE;
+                        end
+                        3'b001: begin // LH
+                            decode_sig.load_signed  = `FALSE;
+                            decode_sig.mem_l        = `LS_WORD;
+                        end
+                        3'b010:begin // LW
+                            decode_sig.load_signed  = `FALSE;
+                            decode_sig.mem_l        = `LS_DUALWORDS;
+                        end
+                        3'b100:begin // LBU
+                            decode_sig.load_signed  = `TRUE;
+                            decode_sig.mem_l        = `LS_BYTE;
+                        end
+                        3'b101: begin // LBH
+                            decode_sig.load_signed  = `TRUE;
+                            decode_sig.mem_l        = `LS_BYTE;
+                        end
+
                         default: aluop_O = `ALU_OP_ERROR;
                     endcase
                 end
