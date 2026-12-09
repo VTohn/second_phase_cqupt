@@ -6,12 +6,14 @@ module testbench;
     logic rst;
     logic clk;
 
+
     dualwords inst_addr;
+    signal stall_flag;
 
     pc_counter u_pc_counter (
         .pc_jump_i     (`DATA_WIDTH_ZERO),
         .pc_jump_sign_i(`FALSE),
-        .stall_flag_i  (`FALSE),
+        .stall_flag_i  (stall_flag),
         .clk           (clk),
         .rst           (rst),
         .pc_output     (inst_addr)
@@ -46,18 +48,24 @@ module testbench;
     dualwords rs2_data;
 
     dualwords alu_res;
+    dualwords write_back;
 
     regfiles u_regfiles (
         .addr1_i     (rs1_addr),
         .addr2_i     (rs2_addr),
-        .write_data_i(alu_res),
+        .write_data_i(write_back),
         .write_addr_i(rd_addr),
-        .reg_write   (`TRUE),
+        .reg_write   (decode_signal.reg_write),
+        .rs1rs_pc    (decode_signal.rs1sr_pc),
+        .rs1_zero    (decode_signal.rs1_zero),
+        .pc_data_i   (inst_addr),
         .rst         (rst),
         .clk         (clk),
         .rs1_o       (rs1_data),
         .rs2_o       (rs2_data)
     );
+
+    signal_t alu_sig;
 
     alu dut (
         .aluop_I    (aluop),
@@ -71,15 +79,38 @@ module testbench;
         .alu_sig_t_O(alu_sig)
     );
 
+    signal sl_done;
+    assign sl_done = 1;
+    dualwords   data_o;
+    data_trap_t traps_o;
+
+    mem_data u_mem_data (
+        .addr_i     (alu_res),
+        .wdata      (rs2_data),
+        .mem_read_i (decode_signal.mem_read),
+        .mem_write_i(decode_signal.mem_write),
+        .sl_done    (sl_done),
+        .mem_lenth_i(decode_signal.mem_l),
+        .load_signed(decode_signal.load_signed),
+        .clk        (clk),
+        .rst        (rst),
+        .data_o     (data_o),
+        .stall_o    (stall_flag),
+        .traps_o    (traps_o)
+    );
+
+    assign write_back = decode_signal.mem_to_reg ? data_o : alu_res;
+
+
     initial begin
         integer i;
         #10;
         clk = 0;
 
         for (i = 1; i <= 100; i++) begin
-        
-            if(i==1) rst = 1;
-            if(i==2) rst = 0;
+
+            if (i == 1) rst = 1;
+            if (i == 2) rst = 0;
             clk = ~clk;
             #5;
             $display("the regfile: %p", u_regfiles.registers);

@@ -4,6 +4,10 @@ import my_package::*;
 // verilog_format: off
 //=================================================================
 // 模块说明：
+// 内存地址的输入输出都是按字节BYTE编排。addr + 4意味着加了32bits
+//
+// 上层模块应根据是否有访存指令选择输入
+//
 // load/save都依靠的是状态机逻辑：
 // 组合逻辑即状态转移，将需要访问的地址输入通过组合逻辑传递给时序逻辑。
 // 时序逻辑在下一个触发沿读入数据，并去BRAM进行对应的操作。
@@ -13,6 +17,7 @@ import my_package::*;
 //         会无效，即不会被写入。
 //      3. 如果没有load/save操作，那么输出值就是输入值addr_i
 // TODO: 关于存储/加载的字长，还没有实现。
+//       已实现，但是字长有问题>
 //==================================================================
 module mem_data #(
     parameter dualwords DEPTH = 32'd256
@@ -77,7 +82,7 @@ module mem_data #(
         endcase
     end
 
-    always @(posedge clk) begin
+    always @(posedge clk) begin  // 读写应该读addr_i对其后[x:2]
 
         current_state <= next_state;
 
@@ -90,15 +95,15 @@ module mem_data #(
 
                 `LS_BYTE:
                 rdata <= ( load_signed == `TRUE ) ?
-                    { { 24{ mem[addr_i][`LS_BYTE + 1] } } , mem[addr_i][`LS_BYTE : 0] } :
-                    { 24'h0000 , mem[addr_i][`LS_BYTE : 0] } ;
+                    { { 24{ mem[ addr_i[31:2] ][7] } } , mem[ addr_i[31:2] ][ 7 : 0 ] } :
+                    { 24'h0000 , mem[addr_i][7 : 0] } ;
 
                 `LS_WORD:
                 rdata <= ( load_signed == `TRUE ) ?
-                    { { 16{ mem[addr_i][`LS_WORD + 1] } } , mem[addr_i][`LS_WORD : 0] } :
-                    { 16'h0000 , mem[addr_i][`LS_WORD : 0] } ;
+                    { { 16{ mem[ addr_i[31:2] ][7] } } , mem[ addr_i[31:2] ][ 15 : 0 ] } :
+                    { 16'h0000 , mem[addr_i][15 : 0] } ;
 
-                `LS_DUALWORDS: rdata <= mem[addr_i];
+                `LS_DUALWORDS: rdata <= mem[addr_i[31:2]];
                 default: rdata = `DATA_WIDTH_ZERO;
             endcase
 
@@ -108,13 +113,14 @@ module mem_data #(
 
             case (mem_lenth_i)
 
-                `LS_BYTE: mem[addr_i][`LS_BYTE : 0] = wdata[`LS_BYTE : 0];
+                `LS_BYTE: mem[addr_i[31:2]][`LS_BYTE : 0] = wdata[`LS_BYTE : 0];
 
-                `LS_WORD: mem[addr_i][`LS_WORD : 0] = wdata[`LS_WORD : 0];
+                `LS_WORD: mem[addr_i[31:2]][`LS_WORD : 0] = wdata[`LS_WORD : 0];
 
-                `LS_DUALWORDS: mem[addr_i][`LS_DUALWORDS : 0] = wdata[`LS_DUALWORDS : 0];
-                default: mem[addr_i] = `DATA_WIDTH_ZERO;
+                `LS_DUALWORDS: mem[addr_i[31:2]][`LS_DUALWORDS : 0] = wdata[`LS_DUALWORDS : 0];
+                default: mem[addr_i[31:2]] = `DATA_WIDTH_ZERO;
             endcase
+
             rdata <= `DATA_WIDTH_ZERO;
         end
 
@@ -122,11 +128,13 @@ module mem_data #(
     end
 
     //======================================================
-    //output  
-    //如果在这一拍有信号，输出就是read_data ;
-    //如果没有          ，输出就是addr_i    ;
-    //  addr_i是输入。如果有读写信号就是地址，如果没有就是一般通过数据
+    //
+    // output  
+    // 如果有读信号，那么输出read_data；
+    // 如果有写信号，那么输出`DATA_WIDTH_ZERO
+    // 如果不进行访存操作，那么由上层mux选择输入（mem_to_reg）
+    //
     //======================================================
-    assign data_o = (mem_read_i || mem_write_i) ? rdata : addr_i;
+    assign data_o = rdata;
 
 endmodule
