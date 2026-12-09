@@ -54,8 +54,8 @@ module riscv_top(
                       .branch(branch), .alu_op(alu_op));
 
     regfile u_regfile(.clk(clk), .rst_n(rst_n), .we(wb_reg_write),
-                      .rs1(rs1), .rs2(rs2), .rd(wb_rd),
-                      .wd(wb_data),
+                      .rs1(rs1), .rs2(rs2), 
+                      .rd(wb_rd),.wd(wb_data),
                       .rd1(rs1_data), .rd2(rs2_data));
 
      alu u_alu(.a(ex_alu_a), .b(ex_alu_b), 
@@ -67,6 +67,11 @@ module riscv_top(
     assign pc_next = branch_taken ? (ex_pc + ex_imm) : (pc + 4);
     // 分支跳转时冲刷已经进入流水线的后两条指令
     assign branch_flush = branch_taken;
+
+    // ------------------ MEM ------------------
+    dmem u_dmem( .clk(clk), .we(mem_mem_write), 
+                 .addr(mem_alu_out),.wd(mem_rs2),
+                 .rd_data(mem_read_data));
 
     
 endmodule
