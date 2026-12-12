@@ -1,13 +1,21 @@
 `timescale 1ns / 1ps
 
 module ex_mem_reg(
-    input clk, rst_n,
-    input [31:0] ex_alu_out, ex_rs2_data,
+    input wire clk,
+    input wire rst_n,
+    input [31:0] ex_alu_out,
+    input [31:0] ex_rs2_data,
     input [4:0] ex_rd,
-    input ex_reg_write, ex_mem_write, ex_mem_read,
-    output reg [31:0] mem_alu_out, mem_rs2_data,
+    input wire ex_reg_write,
+    input wire ex_mem_write,
+    input wire ex_mem_read,
+
+    output reg [31:0] mem_alu_out,
+    output reg [31:0] mem_rs2_data,
     output reg [4:0] mem_rd,
-    output reg mem_reg_write, mem_mem_write, mem_mem_read
+    output reg mem_reg_write,
+    output reg mem_mem_write,
+    output reg mem_mem_read
     );
 
     always @(posedge clk or negedge rst_n) begin

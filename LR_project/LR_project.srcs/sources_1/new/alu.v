@@ -1,12 +1,14 @@
 `timescale 1ns / 1ps
 
 module alu(
-        input [31:0] a, b,
-        input [1:0] alu_op,
-        input [2:0] funct3,
-        input [6:0] funct7,
+        input wire [31:0] a, b,
+        input wire [1:0] alu_op,
+        input wire [2:0] funct3,
+        input wire [6:0] funct7,
+
         output reg [31:0] out,
-        output zero
+        
+        output            zero
         );
 
     assign zero = (out == 0);
