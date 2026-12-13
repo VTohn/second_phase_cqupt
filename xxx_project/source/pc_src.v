@@ -3,7 +3,7 @@ module pc_src (input [31:0] pc,input [31:0] imm,input [31:0] alu_output,input ju
 
 wire [31:0] pc_plus4    = pc + 32'd4;
 wire [31:0] pc_plus_imm = pc + imm;                      // JAL / B 型
-wire [31:0] jalr_target = alu_output & {31{1'b1},1'b0};    // JALR
+wire [31:0] jalr_target = alu_output & {{31{1'b1}},1'b0};    // JALR
 
     always @(*) begin
         if (jump_reg)            next_pc = jalr_target;   //JALR 优先
