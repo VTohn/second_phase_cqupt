@@ -37,94 +37,107 @@ module mem_data #(
 );
 // verilog_format: on
 
-    dualwords mem[DEPTH];
+    dualwords mem[0:DEPTH-1];
     initial mem = '{default: '0};
 
-    //===========================================
-    //trap assignment
-    //===========================================
-    wire unaligned;
-    align_checker align_checker (
-        .rs       (addr_i),
-        .unaligned(unaligned)
-    );
-    assign traps_o.unaligned_trap = unaligned;
-
-    assign traps_o.accessing_trap = (addr_i > DEPTH) ? `TRUE : `FALSE;
-
-    //=============================================
-    // states machine comb表示的是状态在那一刻的转移
-    //=============================================
     dualwords next_state;
     dualwords current_state;
     dualwords rdata;
+    logic [31:0] word_index;
+    logic [31:0] safe_word_index;
+    logic [31:0] access_bytes;
+    logic access_active;
+    logic access_misaligned;
+    logic access_out_of_range;
+    logic [31:0] shifted_word;
+    logic [31:0] write_mask;
+    logic [31:0] shifted_wdata;
 
-    always_comb begin  // state transient logic
+    always_comb begin
+        case (mem_lenth_i)
+            `LS_BYTE:      access_bytes = 1;
+            `LS_WORD:      access_bytes = 2;
+            `LS_DUALWORDS: access_bytes = 4;
+            default:       access_bytes = 0;
+        endcase
+    end
+
+    assign word_index = addr_i[31:2];
+    assign safe_word_index = access_out_of_range ? 0 : word_index;
+    assign access_active = (mem_read_i || mem_write_i);
+    assign access_misaligned = (access_bytes == 0) ||
+                               ((access_bytes == 2) && addr_i[0]) ||
+                               ((access_bytes == 4) && (addr_i[1:0] != 0));
+    // Use 64-bit byte addresses so neither capacity nor end address can wrap.
+    localparam logic [63:0] CAPACITY_BYTES = {32'b0, DEPTH} << 2;
+    assign access_out_of_range = (word_index >= DEPTH) ||
+                                (({32'b0, addr_i} + {32'b0, access_bytes}) > CAPACITY_BYTES);
+    assign traps_o.unaligned_trap = access_active && access_misaligned;
+    assign traps_o.accessing_trap = access_active && access_out_of_range;
+
+    always_comb begin
+        shifted_word = mem[safe_word_index] >> (addr_i[1:0] * 8);
+        shifted_wdata = wdata << (addr_i[1:0] * 8);
+        write_mask = 32'b0;
+        case (mem_lenth_i)
+            `LS_BYTE:      write_mask = 32'h0000_00ff << (addr_i[1:0] * 8);
+            `LS_WORD:      write_mask = 32'h0000_ffff << (addr_i[1:0] * 8);
+            `LS_DUALWORDS: write_mask = 32'hffff_ffff;
+            default:       write_mask = 32'b0;
+        endcase
+    end
+
+    always_comb begin
         next_state = current_state;
         stall_o = `FALSE;
-
         case (current_state)
-            `S_IDLE: begin  // not in any operation, when there's operation, transient
-                if (mem_read_i || mem_write_i) begin
+            `S_IDLE: begin
+                if (access_active) begin
                     next_state = `S_PROCESS;
                     stall_o = `TRUE;
                 end
             end
-
-            `S_PROCESS: begin  // waiting the sl_done, once its done, transient
+            `S_PROCESS: begin
                 if (sl_done == `TRUE) begin
                     stall_o = `FALSE;
                     next_state = `S_IDLE;
                 end
             end
-
-            default: stall_o = `FALSE;
+            default: begin
+                next_state = `S_IDLE;
+                stall_o = `FALSE;
+            end
         endcase
     end
 
-    always @(posedge clk) begin  // 读写应该读addr_i对其后[x:2]
-
-        current_state <= next_state;
-
-        if (rst == `RST_ENABLE) current_state <= `S_IDLE;
-        else current_state <= next_state;
-
-        if (mem_read_i == `TRUE) begin
-
-            case (mem_lenth_i)  // 这里的语法：选择枝为长度。三目运算符选择是否有符号。
-
-                `LS_BYTE:
-                rdata <= ( load_signed == `TRUE ) ?
-                    { { 24{ mem[ addr_i[31:2] ][7] } } , mem[ addr_i[31:2] ][ 7 : 0 ] } :
-                    { 24'h0000 , mem[addr_i][7 : 0] } ;
-
-                `LS_WORD:
-                rdata <= ( load_signed == `TRUE ) ?
-                    { { 16{ mem[ addr_i[31:2] ][7] } } , mem[ addr_i[31:2] ][ 15 : 0 ] } :
-                    { 16'h0000 , mem[addr_i][15 : 0] } ;
-
-                `LS_DUALWORDS: rdata <= mem[addr_i[31:2]];
-                default: rdata = `DATA_WIDTH_ZERO;
-            endcase
-
-        end
-
-        if (mem_write_i == `TRUE) begin
-
-            case (mem_lenth_i)
-
-                `LS_BYTE: mem[addr_i[31:2]][`LS_BYTE : 0] = wdata[`LS_BYTE : 0];
-
-                `LS_WORD: mem[addr_i[31:2]][`LS_WORD : 0] = wdata[`LS_WORD : 0];
-
-                `LS_DUALWORDS: mem[addr_i[31:2]][`LS_DUALWORDS : 0] = wdata[`LS_DUALWORDS : 0];
-                default: mem[addr_i[31:2]] = `DATA_WIDTH_ZERO;
-            endcase
-
+    always @(posedge clk) begin
+        if (rst == `RST_ENABLE) begin
+            current_state <= `S_IDLE;
             rdata <= `DATA_WIDTH_ZERO;
+        end else begin
+            current_state <= next_state;
+            if (access_active && !access_misaligned && !access_out_of_range) begin
+                if (mem_read_i) begin
+                    case (mem_lenth_i)
+                        `LS_BYTE: begin
+                            rdata <= load_signed ? {{24{shifted_word[7]}}, shifted_word[7:0]} :
+                                                    {24'b0, shifted_word[7:0]};
+                        end
+                        `LS_WORD: begin
+                            rdata <= load_signed ? {{16{shifted_word[15]}}, shifted_word[15:0]} :
+                                                    {16'b0, shifted_word[15:0]};
+                        end
+                        `LS_DUALWORDS: rdata <= mem[safe_word_index];
+                        default: rdata <= `DATA_WIDTH_ZERO;
+                    endcase
+                end else if (mem_write_i) begin
+                    mem[safe_word_index] <= (mem[safe_word_index] & ~write_mask) | (shifted_wdata & write_mask);
+                    rdata <= `DATA_WIDTH_ZERO;
+                end
+            end else if (access_active) begin
+                rdata <= `DATA_WIDTH_ZERO;
+            end
         end
-
-
     end
 
     //======================================================

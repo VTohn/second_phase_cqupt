@@ -140,27 +140,30 @@ module decoder (
                             decode_sig.mem_read   = `TRUE;
                     case (funct3)
                         3'b000: begin // LB
-                            decode_sig.load_signed  = `FALSE;
-                            decode_sig.mem_l        = `LS_BYTE;
+                            decode_sig.load_signed = `TRUE;
+                            decode_sig.mem_l       = `LS_BYTE;
                         end
                         3'b001: begin // LH
-                            decode_sig.load_signed  = `FALSE;
-                            decode_sig.mem_l        = `LS_WORD;
+                            decode_sig.load_signed = `TRUE;
+                            decode_sig.mem_l       = `LS_WORD;
                         end
-                        3'b010:begin // LW
-                            decode_sig.load_signed  = `FALSE;
-                            decode_sig.mem_l        = `LS_DUALWORDS;
+                        3'b010: begin // LW
+                            decode_sig.load_signed = `FALSE;
+                            decode_sig.mem_l       = `LS_DUALWORDS;
                         end
-                        3'b100:begin // LBU
-                            decode_sig.load_signed  = `TRUE;
-                            decode_sig.mem_l        = `LS_BYTE;
+                        3'b100: begin // LBU
+                            decode_sig.load_signed = `FALSE;
+                            decode_sig.mem_l       = `LS_BYTE;
                         end
-                        3'b101: begin // LBH
-                            decode_sig.load_signed  = `TRUE;
-                            decode_sig.mem_l        = `LS_BYTE;
+                        3'b101: begin // LHU
+                            decode_sig.load_signed = `FALSE;
+                            decode_sig.mem_l       = `LS_WORD;
                         end
 
-                        default: aluop_O = `ALU_OP_ERROR;
+                        default: begin
+                            aluop_O = `ALU_OP_ERROR;
+                            decode_sig = '0;
+                        end
                     endcase
                 end
 
@@ -173,7 +176,10 @@ module decoder (
                         3'b000: decode_sig.mem_l = `LS_BYTE;    // SB
                         3'b001: decode_sig.mem_l = `LS_WORD;    // SH
                         3'b010: decode_sig.mem_l = `LS_DUALWORDS;   // SW
-                        default: aluop_O = `ALU_OP_ERROR;
+                        default: begin
+                            aluop_O = `ALU_OP_ERROR;
+                            decode_sig = '0;
+                        end
                     endcase
                 end
 
