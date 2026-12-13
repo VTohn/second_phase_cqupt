@@ -193,6 +193,7 @@ module decoder (
                     aluop_O = `ALU_OP_PASS;
                     imm_O   = imm_j;
                     decode_sig.pc_branch = `TRUE;
+                    decode_sig.link      = `TRUE;
                     decode_sig.reg_write = `TRUE;
                 end
 
@@ -202,6 +203,7 @@ module decoder (
                         imm_O   = imm_i;
                         decode_sig.alusc_imm = `TRUE;
                         decode_sig.pc_branch = `TRUE;
+                        decode_sig.link      = `TRUE;
                         decode_sig.reg_write = `TRUE;
                     end
                 end

@@ -28,6 +28,7 @@ package my_package;
         signal cmp_flag;
         signal rs1sr_pc;
         signal rs1_zero;
+        signal link;          // JAL/JALR: write PC+4 back to rd
         signal load_signed;
         mem_lenth mem_l;
     } decode_signal_t;

@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-`include "defines.vh"
+`include "./defines.vh"
 
 module pc_counter (
     input [`DATA_WIDTH-1 : 0] pc_jump_i,
@@ -17,7 +17,7 @@ module pc_counter (
             case (stall_flag_i)
                 `FALSE: begin
                     if (pc_jump_sign_i == `TRUE) begin
-                        pc_output <= pc_jump_i + 32'h00000004;
+                        pc_output <= pc_jump_i;
                     end else if (pc_jump_sign_i == `FALSE) begin
                         pc_output <= pc_output + 32'h00000004;
                     end

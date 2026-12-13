@@ -99,7 +99,8 @@ module testbench;
         .traps_o    (traps_o)
     );
 
-    assign write_back = decode_signal.mem_to_reg ? data_o : alu_res;
+    assign write_back = decode_signal.link      ? (inst_addr + 32'h00000004) :
+                        decode_signal.mem_to_reg ? data_o : alu_res;
 
 
     initial begin
