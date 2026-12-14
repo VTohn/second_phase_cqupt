@@ -9,7 +9,7 @@ module pc_counter (
     input rst,
     output logic [`DATA_WIDTH-1 : 0] pc_output
 );
-    always_ff @(posedge clk or posedge rst) begin
+    always_ff @(posedge clk) begin
         if (rst == `RST_ENABLE) begin
             pc_output <= `DATA_WIDTH_ZERO;
 

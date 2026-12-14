@@ -37,21 +37,21 @@ module mem_data #(
 );
 // verilog_format: on
 
-    dualwords mem[0:DEPTH-1];
+    dualwords mem[DEPTH];
     initial mem = '{default: '0};
 
-    dualwords next_state;
-    dualwords current_state;
-    dualwords rdata;
-    logic [31:0] word_index;
-    logic [31:0] safe_word_index;
-    logic [31:0] access_bytes;
-    logic access_active;
-    logic access_misaligned;
-    logic access_out_of_range;
-    logic [31:0] shifted_word;
-    logic [31:0] write_mask;
-    logic [31:0] shifted_wdata;
+    dualwords        next_state;
+    dualwords        current_state;
+    dualwords        rdata;  // read_data
+    logic     [31:0] word_index;  // 这里是32位的索引，对应需要读的mem[i]
+    logic     [31:0] safe_word_index;
+    logic     [31:0] access_bytes;
+    logic            access_active;
+    logic            access_misaligned;
+    logic            access_out_of_range;
+    logic     [31:0] shifted_word;
+    logic     [31:0] write_mask;  // 非32位写入时的保护掩码
+    logic     [31:0] shifted_wdata;
 
     always_comb begin
         case (mem_lenth_i)
@@ -65,13 +65,19 @@ module mem_data #(
     assign word_index = addr_i[31:2];
     assign safe_word_index = access_out_of_range ? 0 : word_index;
     assign access_active = (mem_read_i || mem_write_i);
-    assign access_misaligned = (access_bytes == 0) ||
-                               ((access_bytes == 2) && addr_i[0]) ||
-                               ((access_bytes == 4) && (addr_i[1:0] != 0));
+
+    align_checker u_align_checker (
+        .addr_low_i (addr_i[1:0]),
+        .mem_lenth_i(mem_lenth_i),
+        .unaligned_o(access_misaligned)
+    );
+
     // Use 64-bit byte addresses so neither capacity nor end address can wrap.
     localparam logic [63:0] CAPACITY_BYTES = {32'b0, DEPTH} << 2;
+
     assign access_out_of_range = (word_index >= DEPTH) ||
                                 (({32'b0, addr_i} + {32'b0, access_bytes}) > CAPACITY_BYTES);
+
     assign traps_o.unaligned_trap = access_active && access_misaligned;
     assign traps_o.accessing_trap = access_active && access_out_of_range;
 
@@ -79,12 +85,14 @@ module mem_data #(
         shifted_word = mem[safe_word_index] >> (addr_i[1:0] * 8);
         shifted_wdata = wdata << (addr_i[1:0] * 8);
         write_mask = 32'b0;
+
         case (mem_lenth_i)
             `LS_BYTE:      write_mask = 32'h0000_00ff << (addr_i[1:0] * 8);
             `LS_WORD:      write_mask = 32'h0000_ffff << (addr_i[1:0] * 8);
             `LS_DUALWORDS: write_mask = 32'hffff_ffff;
             default:       write_mask = 32'b0;
         endcase
+
     end
 
     always_comb begin
@@ -116,6 +124,7 @@ module mem_data #(
             rdata <= `DATA_WIDTH_ZERO;
         end else begin
             current_state <= next_state;
+
             if (access_active && !access_misaligned && !access_out_of_range) begin
                 if (mem_read_i) begin
                     case (mem_lenth_i)
@@ -130,10 +139,13 @@ module mem_data #(
                         `LS_DUALWORDS: rdata <= mem[safe_word_index];
                         default: rdata <= `DATA_WIDTH_ZERO;
                     endcase
+
                 end else if (mem_write_i) begin
-                    mem[safe_word_index] <= (mem[safe_word_index] & ~write_mask) | (shifted_wdata & write_mask);
+                    mem[safe_word_index] <= (mem[safe_word_index] & ~write_mask)
+                                                | (shifted_wdata & write_mask);
                     rdata <= `DATA_WIDTH_ZERO;
                 end
+
             end else if (access_active) begin
                 rdata <= `DATA_WIDTH_ZERO;
             end

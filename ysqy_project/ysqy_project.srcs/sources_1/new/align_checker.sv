@@ -1,16 +1,17 @@
 `timescale 1ns / 1ps
-`define TRUE 1'b1
-`define FALSE 1'b0
+`include "./defines.vh"
 
 module align_checker (
-    input my_package::dualwords rs,
-    output my_package::signal unaligned
+    input logic [1:0] addr_low_i,
+    input my_package::mem_lenth mem_lenth_i,
+    output my_package::signal unaligned_o
 );
     always_comb begin
-        if (rs[1:0] == 2'b00) begin
-            unaligned = `FALSE;
-        end else begin
-            unaligned = `TRUE;
-        end
+        case (mem_lenth_i)
+            `LS_BYTE:      unaligned_o = 1'b0;
+            `LS_WORD:      unaligned_o = addr_low_i[0];
+            `LS_DUALWORDS: unaligned_o = |addr_low_i;
+            default:       unaligned_o = 1'b1;
+        endcase
     end
 endmodule
