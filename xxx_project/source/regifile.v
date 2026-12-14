@@ -1,4 +1,4 @@
-module register (
+module regfile (
     input             clk,
     input             rst,
     input             reg_write,
