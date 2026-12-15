@@ -2,7 +2,8 @@
 
 module id_ex_reg(
     input        clk, rst_n, 
-    input [31:0] id_pc,         //鏉ヨ嚜regfile
+    input        flush,          // 分支跳转时冲刷：把控制信号清零插入 bubble
+    input [31:0] id_pc,         //来自regfile
     input [31:0] id_rs1_data,
     input [31:0] id_rs2_data,
     input [31:0] id_imm,
@@ -47,6 +48,13 @@ module id_ex_reg(
             ex_reg_write <= 0; ex_alu_src <= 0; ex_mem_write <= 0; ex_mem_read <= 0; ex_branch <= 0;
             ex_alu_op <= 0; ex_funct3 <= 0; ex_funct7 <= 0;
         
+        end else if (flush) begin
+            // 跳转冲刷：仅清控制信号，变成不写寄存器、不访存的 气泡
+            ex_pc <= 0;
+            ex_rs1_data <= 0; ex_rs2_data <= 0; ex_imm <= 0; ex_rd <= 0;
+            ex_rs1_addr <= 0; ex_rs2_addr <= 0;
+            ex_reg_write <= 0; ex_alu_src <= 0; ex_mem_write <= 0; ex_mem_read <= 0; ex_branch <= 0;
+            ex_alu_op <= 0; ex_funct3 <= 0; ex_funct7 <= 0;
         end else begin
             ex_pc <= id_pc;
             ex_rs1_data <= id_rs1_data; ex_rs2_data <= id_rs2_data; 
