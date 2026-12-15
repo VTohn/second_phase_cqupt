@@ -121,10 +121,11 @@ module testbench;
     dualwords expected[0:31];
 
     initial begin
-        repeat (2) @(negedge clk) rst = 1;
-        @(negedge clk) rst = 0;
+        rst = 1;
+        repeat (2) @(posedge clk);
+        @(negedge clk);
+        rst = 0;
     end
-
     initial begin
         integer j;
         clk = 0;

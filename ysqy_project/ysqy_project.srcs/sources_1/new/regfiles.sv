@@ -18,7 +18,6 @@ module regfiles (
     dualwords registers[32];
 
     always_ff @(posedge clk) begin
-
         registers[0] <= `DATA_WIDTH_ZERO;  // $0 should always be 0
 
         if (rst == `TRUE) begin
@@ -34,7 +33,7 @@ module regfiles (
         end
     end
 
-    always_ff @(posedge clk) begin
+    always_ff @(negedge clk) begin
 
         if (rst == `TRUE) begin
             rs1_o <= `DATA_WIDTH_ZERO;
