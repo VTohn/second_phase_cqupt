@@ -117,7 +117,7 @@ module decoder (
 
                 `OP_LUI_U: begin  // rd = imm20 << 12`，低 12 位清零
                     aluop_O = `ALU_OP_COUNT_ADD;
-                    imm_O   = imm_u << 12;
+                    imm_O   = imm_u;
                     decode_sig.alusc_imm = `TRUE;
                     decode_sig.reg_write = `TRUE;
                     decode_sig.rs1_zero = `TRUE;
@@ -125,7 +125,7 @@ module decoder (
 
                 `OP_AUIPC_U: begin  // rd = pc + (imm20 << 12)
                     aluop_O = `ALU_OP_COUNT_ADD;
-                    imm_O   = imm_u << 12;
+                    imm_O   = imm_u;
                     decode_sig.alusc_imm = `TRUE;
                     decode_sig.reg_write = `TRUE;
                     decode_sig.rs1sr_pc = `TRUE;

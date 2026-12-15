@@ -129,14 +129,10 @@ module testbench;
     initial begin
         integer j;
         clk = 0;
-        for (j = 60; j > 0; j--) begin
+        for (j = 200; j > 0; j--) begin
             clk = ~clk;
             #5;
         end
-    end
-
-    initial begin
-        #200;
         $finish();
     end
 

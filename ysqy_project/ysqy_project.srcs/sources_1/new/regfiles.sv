@@ -40,12 +40,6 @@ module regfiles (
             rs2_o <= `DATA_WIDTH_ZERO;
 
         end else if (rst == `FALSE) begin
-            if (rs1rs_pc == `TRUE) begin
-                rs1_o <= pc_data_i;
-            end else if (rs1_zero == `TRUE) begin
-                rs1_o <= '0;
-            end
-
             if (addr1_i == '0 && addr2_i != '0) begin
                 rs1_o <= `DATA_WIDTH_ZERO;
                 rs2_o <= registers[addr2_i];
@@ -61,6 +55,13 @@ module regfiles (
             end else begin
                 rs1_o <= registers[addr1_i];
                 rs2_o <= registers[addr2_i];
+            end
+
+            // U-type instructions override the normal rs1 register read.
+            if (rs1rs_pc == `TRUE) begin
+                rs1_o <= pc_data_i;
+            end else if (rs1_zero == `TRUE) begin
+                rs1_o <= `DATA_WIDTH_ZERO;
             end
 
         end
