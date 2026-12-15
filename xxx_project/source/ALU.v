@@ -1,5 +1,5 @@
 module alu (
-    input  [5:0]  alu_ctrl,input  [31:0] rs1_data,input  [31:0] alu_input,output reg [31:0] alu_output);
+    input  [5:0]  alu_ctrl,input  [31:0] rs1_data,input  [31:0] alu_input,output reg [31:0] alu_output output zero);
     always @(*) begin
         case (alu_ctrl)
             6'b000000: alu_output = rs1_data + alu_input;   // ADD
