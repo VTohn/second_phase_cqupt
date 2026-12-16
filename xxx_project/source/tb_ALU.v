@@ -11,10 +11,10 @@ alu alu_inst(
     .rs1_data(rs1_data),
     .alu_input(alu_input),
     .alu_output(alu_output),
-    ,zero(zero)
+    .zero(zero)
 );
 
-integer errors = 0;
+integer errors;
 
 task check;
     input [5:0] t_alu_ctrl;
@@ -26,10 +26,10 @@ task check;
 
     begin
         alu_ctrl  = t_alu_ctrl;
-        rs1_data  = t_rs1;
+        rs1_data  = t_rs1_data;
         alu_input = t_alu_input;
     #1;
-        if(alu_output !== t_alu_output || zero !== (t_output == 32'd0)begin
+        if(alu_output !== t_alu_output || zero !== (t_alu_output == 32'd0))begin
             $display("Fail[%0s]  got:  alu_ctrl = %h  rs1_data = %h  alu_input = %h",name,alu_ctrl,rs1_data,alu_input);
             $display("expect: alu_ctrl = %h  rs1_data = %h  alu_input = %h",t_alu_ctrl,t_rs1_data,t_alu_input);
             errors = errors +1;
@@ -41,7 +41,7 @@ task check;
 
 
     initial begin
-        $display("====================================== ALU test =========================");
+        $display("====================================== ALU test =================================");
 
         errors = 0;
         //ADD
@@ -73,7 +73,8 @@ task check;
         check(6'b001001, 32'h0F0F_0F0F,  32'h00FF_00FF,  32'h000F_000F,  "and_basic");
         //非法 alu_ctrl -> 0，且 zero=1
         check(6'b111111, 32'd123,        32'd456,        32'd0,          "default_zero");
-    end
+
+        
      $display("========================================================================");
         if (errors == 0)
             $display("ALL 19 TESTS PASSED");
