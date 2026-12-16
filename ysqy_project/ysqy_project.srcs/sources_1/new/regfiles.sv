@@ -33,35 +33,37 @@ module regfiles (
         end
     end
 
-    always_ff @(negedge clk) begin
+    always_comb begin  // read out of the registers
+        rs1_o = `DATA_WIDTH_ZERO;
+        rs2_o = `DATA_WIDTH_ZERO;
 
         if (rst == `TRUE) begin
-            rs1_o <= `DATA_WIDTH_ZERO;
-            rs2_o <= `DATA_WIDTH_ZERO;
+            rs1_o = `DATA_WIDTH_ZERO;
+            rs2_o = `DATA_WIDTH_ZERO;
 
         end else if (rst == `FALSE) begin
             if (addr1_i == '0 && addr2_i != '0) begin
-                rs1_o <= `DATA_WIDTH_ZERO;
-                rs2_o <= registers[addr2_i];
+                rs1_o = `DATA_WIDTH_ZERO;
+                rs2_o = registers[addr2_i];
             end else if (addr1_i != '0 && addr2_i == '0) begin
-                rs1_o <= registers[addr1_i];
-                rs2_o <= `DATA_WIDTH_ZERO;
+                rs1_o = registers[addr1_i];
+                rs2_o = `DATA_WIDTH_ZERO;
             end else if (addr1_i == '0 && addr2_i == '0) begin
-                rs1_o <= `DATA_WIDTH_ZERO;
-                rs2_o <= `DATA_WIDTH_ZERO;
+                rs1_o = `DATA_WIDTH_ZERO;
+                rs2_o = `DATA_WIDTH_ZERO;
             end else if (addr1_i != '0 && addr2_i != '0) begin
-                rs1_o <= registers[addr1_i];
-                rs2_o <= registers[addr2_i];
+                rs1_o = registers[addr1_i];
+                rs2_o = registers[addr2_i];
             end else begin
-                rs1_o <= registers[addr1_i];
-                rs2_o <= registers[addr2_i];
+                rs1_o = registers[addr1_i];
+                rs2_o = registers[addr2_i];
             end
 
             // U-type instructions override the normal rs1 register read.
             if (rs1rs_pc == `TRUE) begin
-                rs1_o <= pc_data_i;
+                rs1_o = pc_data_i;
             end else if (rs1_zero == `TRUE) begin
-                rs1_o <= `DATA_WIDTH_ZERO;
+                rs1_o = `DATA_WIDTH_ZERO;
             end
 
         end

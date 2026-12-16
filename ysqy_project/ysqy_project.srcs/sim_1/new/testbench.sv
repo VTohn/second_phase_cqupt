@@ -118,7 +118,7 @@ module testbench;
                         decode_signal.mem_to_reg ? data_o : alu_res;
 
 
-    dualwords expected[0:31];
+    //   dualwords expected[0:31];
 
     initial begin
         rst = 1;
@@ -147,9 +147,9 @@ module testbench;
 
         clk = 0;
         rst = 1;
-        for (int r = 0; r < 32; r++) begin
+        /*        for (int r = 0; r < 32; r++) begin
             expected[r] = '0;
-        end
+        end*/
 
         repeat (2) @(posedge clk);
         rst = 0;
