@@ -41,7 +41,7 @@ module tb_branch_addr;
             pc = t_pc;
             imm = t_imm;
         #1;
-        if (branch_adddr !== t_branch_addr || branch_taken !== t_branch_taken)begin
+        if (branch_addr !== t_branch_addr || branch_taken !== t_branch_taken)begin
             $display("Fail[%0s]  got: branch_addr = %h  branch_takrn = %h",name,branch_addr,branch_taken);
             $display("expect: branch_addr = %h  branch_taken = %h",t_branch_addr,t_branch_taken);
             errors = errors + 1;

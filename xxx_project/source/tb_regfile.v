@@ -61,7 +61,7 @@ initial begin
     rd_data   = 32'd0;
 
 
-    $display("============================== regfile test=======================");
+    $display("====================================== regfile test===================================");
 
     // 1) 复位后所有寄存器为 0
     rs1_addr = 5'd1;
@@ -128,13 +128,13 @@ initial begin
     rs2_addr  = 5'd3;
     check(32'hCAFE_BABE, 32'hCAFE_BABE, "write_after_reset");
 
-        $display("===============================================");
+        $display("===================================================================");
         if (errors == 0)
             $display("ALL 10 TESTS PASSED");
         else
             $display("%0d TEST(S) FAILED", errors);
         $finish;
     end
-end
+
 
 endmodule
