@@ -2,6 +2,9 @@
 `include "./defines.vh"
 import my_package::*;
 
+// 级间寄存器将寄存器地址给了alu之后，alu去异步读regfile。
+// *五级流水线中的WB环节仅限于同步写入regfile*
+
 module id_ex_reg (
     input  signal                clk,
     input  signal                rst,
