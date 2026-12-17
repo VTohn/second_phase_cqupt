@@ -17,6 +17,7 @@ module mem_inst (
 
     initial $readmemh(MEM_FILE, mem);
 
-    always_comb inst = mem[addr[9:2]];
+    always_comb
+        inst = mem[addr[9:2]];  //这里取对齐后的指令，不需要像mem_data一样使用掩码来读取。
 
 endmodule

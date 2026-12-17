@@ -8,6 +8,10 @@ import my_package::*;
 //
 // 上层模块应根据是否有访存指令选择输入
 //
+// 指令说明：
+// 32I的访存指令有rs1、rs2和imm。但是alu对rs1和imm进行乘法运算来得到访存地址
+// rs2 从regfile中读取出来通过数据通路直接送到mem_data中当作存储数据
+//
 // load/save都依靠的是状态机逻辑：
 // 组合逻辑即状态转移，将需要访问的地址输入通过组合逻辑传递给时序逻辑。
 // 时序逻辑在下一个触发沿读入数据，并去BRAM进行对应的操作。
@@ -18,12 +22,13 @@ import my_package::*;
 //      3. 如果没有load/save操作，那么输出值就是输入值addr_i
 // TODO: 关于存储/加载的字长，还没有实现。
 //       已实现，但是字长有问题>
+//       **在GPT大人的帮助下完成**
 //==================================================================
 module mem_data #(
     parameter dualwords DEPTH = 32'd256
 ) (
     input dualwords     addr_i,     // addr_i是输入。如果有读写信号就是地址，如果没有就是一般通过数据
-    input dualwords     wdata,      // write_data
+    input dualwords     wdata,      // write_data是rs2
     input signal        mem_read_i,
     input signal        mem_write_i,
     input signal        sl_done,    // save/ load 结束的标志，从外部传来

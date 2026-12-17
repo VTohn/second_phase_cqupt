@@ -1,15 +1,16 @@
 `timescale 1ns / 1ps
 `include "./defines.vh"
+// ============================================================================
 // 这里有一个问题： 如果是U型指令，AUIPC是rd = pc + (imm20 << 12)
 //                  即：加法或者移位必须在decode阶段被解决
-//                  因为LUI是rd = imm20 << 12，所以我选择让移位在此时被解决
+//                  因为LUI是rd = imm20 << 12，所以我选择让移位在此时被解决 
+//              add:傻逼吧万冬，这个在生成立刻数的时候就已经修好了
 //      最终行为：如果是U型指令，输出为U型指令的信号。ALUOP为COUNT_ADD，
 //                alurs_imm有效。输出的imm_O为"imm20 << 12"。
 //                ALU 将imm_O作为imm输入，输出的信号里有rs1sr_pc。
 //                如果是LUI，rs1 应为x0, 如果是AUIPC， rs1 应为pc。
 //                ！！：所有对于rs的操作都在regfile中完成
-//
-//3. **分支条件及访存种类未通过译码端口传出。**  TODO: THIS IS A PROBLEM
+// ==============================================================================
 module decoder (
     input  my_package::dualwords             inst_I,
     input  my_package::signal                rst,
@@ -131,7 +132,7 @@ module decoder (
                     decode_sig.rs1sr_pc = `TRUE;
                 end
 
-                `OP_LOAD_I: begin
+                `OP_LOAD_I: begin           
                             aluop_O = `ALU_OP_COUNT_ADD;
                             imm_O   = imm_i;
                             decode_sig.alusc_imm  = `TRUE;

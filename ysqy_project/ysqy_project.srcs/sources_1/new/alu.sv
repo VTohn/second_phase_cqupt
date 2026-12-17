@@ -13,7 +13,7 @@ module alu (
     input dualwords rs2_I,
     input dualwords imm_I,
     output dualwords alu_O,
-    output signal_t alu_sig_t_O
+    output signal_t alu_sig_t_O // 用作分支，被pc_branch消费，不会被传输到级间寄存器
 );
 
     //==================================================================
