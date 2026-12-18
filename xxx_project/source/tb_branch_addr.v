@@ -29,19 +29,19 @@ module tb_branch_addr;
         input [31:0] t_rs2_data;
         input [31:0] t_pc;
         input [31:0] t_imm;
-        input [31:0] t_branch_addr;
         input t_branch_taken;
+        input [31:0] t_branch_addr;
         input [127:0] name;
 
         begin
             branch = t_branch;
             funct3 = t_funct3;
-            rs1_data = t_ra1_data;
+            rs1_data = t_rs1_data;
             rs2_data = t_rs2_data;
             pc = t_pc;
             imm = t_imm;
         #1;
-        if (branch_adddr == t_branch_addr || branch_taken == t_branch_taken)begin
+        if (branch_addr !== t_branch_addr || branch_taken !== t_branch_taken)begin
             $display("Fail[%0s]  got: branch_addr = %h  branch_takrn = %h",name,branch_addr,branch_taken);
             $display("expect: branch_addr = %h  branch_taken = %h",t_branch_addr,t_branch_taken);
             errors = errors + 1;
@@ -93,7 +93,7 @@ module tb_branch_addr;
         if(errors == 0)begin
             $display("All Test Passed");
         end else begin
-            $display("%0d Test Fail");
+            $display("%0d Test Fail",errors);
         end
         $fflush();
         $finish;

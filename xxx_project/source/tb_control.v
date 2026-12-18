@@ -1,16 +1,16 @@
 `timescale 1ns / 1ps
 module tb_control;
 
-input  [6:0] opcode;
-input branch;
-input mem_read;
-input mem_to_reg;
-input [1:0] alu_op;
-input mem_write;
-input alu_src;
-input reg_write;
-input jump;
-input jump_reg;
+reg  [6:0] opcode;
+wire branch;
+wire mem_read;
+wire mem_to_reg;
+wire [1:0] alu_op;
+wire mem_write;
+wire alu_src;
+wire reg_write;
+wire jump;
+wire jump_reg;
 
 control control_inst (
     .opcode(opcode),
@@ -60,6 +60,7 @@ task check;
                 $display("  exp: b=%b mr=%b m2r=%b op=%b mw=%b as=%b rw=%b j=%b jr=%b",
                     t_branch, t_mem_read, t_mem_to_reg, t_alu_op,
                     t_mem_write, t_alu_src, t_reg_write, t_jump, t_jump_reg);
+                    errors = errors + 1;
             end else begin
                 $display("PASS [%0s]", name);
             end

@@ -27,7 +27,7 @@ task check;
         funct3 = t_funct3;
         funct7 = t_funct7;
         #1;
-        if(alu_ctrl == t_alu_ctrl )
+        if(alu_ctrl !== t_alu_ctrl )
         begin
             $display("Fail[%0s]  got: funct3 = %b  funct7 = %b  alu_ctrl = %b",name,funct3,funct7,alu_ctrl);
             $display("expsct:  funct3 = %b  funct7 = %b  alu_ctrl = %b",t_funct3,t_funct7,t_alu_ctrl);
@@ -66,7 +66,7 @@ initial begin
     check(2'b11, 3'b101, 7'b0100000, 6'b000111, "I_SRAI");
     check(2'b11, 3'b110, 7'b0000000, 6'b001000, "I_ORI");
     check(2'b11, 3'b111, 7'b0000000, 6'b001001, "I_ANDI");
-end
+
  $display("============================================");
         if (errors == 0)
             $display("ALL 21 TESTS PASSED");

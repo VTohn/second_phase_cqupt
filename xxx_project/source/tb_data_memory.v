@@ -23,7 +23,7 @@ wire [31:0] data_out;
 data_memory data_memory_inst(
     .clk(clk),
     .addr(addr),
-    .dat_in(data_in),
+    .data_in(data_in),
     .mem_read(mem_read),
     .mem_write(mem_write),
     .funct3(funct3),
@@ -39,7 +39,7 @@ task tick;
         end
     endtask
 
-task check'
+task check;
         input [31:0]  t_addr;
         input [2:0]   t_funct3;
         input [31:0]  t_data_out;
@@ -67,7 +67,7 @@ task write_mem;
             data_in   = t_data_in;
             mem_write = 1'b1;
             mem_read  = 1'b0;
-            funct3    = t_addr;
+            funct3    = t_funct3;
             tick;
             mem_write = 1'b0;
         end
