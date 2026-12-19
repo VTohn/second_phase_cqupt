@@ -1,9 +1,9 @@
 `timescale 1ns / 1ps
 
-// ===== æ¨¡å—è¯´æ˜ =====
-// é€šç”¨å¯„å­˜å™¨å †ï¼šæä¾›ä¸¤ä¸ªè¯»ç«¯å£å’Œä¸€ä¸ªå†™ç«¯å£ã€‚
-// å†™å…¥åœ¨æ—¶é’Ÿæ²¿å‘ç”Ÿï¼›é›¶å·å¯„å­˜å™¨åº”å§‹ç»ˆè¯»ä¸ºé›¶ã€‚
-// ====================
+// ============================================================
+// Í¨ÓÃ¼Ä´æÆ÷¶Ñ regfile£ºÁ½¸ö¶Á¶Ë¿Ú£¨rs1/rs2£©+ Ò»¸öĞ´¶Ë¿Ú£¨rd£©
+// Ê±ÖÓÉÏÉıÑØĞ´Èë£»º¬ WB->ID Í¬ÅÄÅÔÂ·
+// ============================================================
 
 module regfile(input wire        clk,
                input wire        rst_n,
@@ -12,14 +12,14 @@ module regfile(input wire        clk,
                input wire [4:0]  rs2,
                input wire [4:0]  rd,
 
-               input wire [31:0] wdata,  //æ¥è‡ªwb
-               input wire        we,
+               input wire [31:0] wdata,  //À´×Ôwb
+               input wire        we,     //À´×Ôwb
 
-               output wire [31:0] rd1, 
-               output wire [31:0] rd2
+               output wire [31:0] rd1,  //read data 1
+               output wire [31:0] rd2   //read data 2
                );
 
-    reg [31:0] rf [31:0];  
+    reg [31:0] rf [31:0];    //32¸ö32Î»¿íµÄ¼Ä´æÆ÷
 
     integer i;
 
@@ -27,13 +27,19 @@ module regfile(input wire        clk,
         if (!rst_n) begin
             for (i = 0; i < 32; i = i + 1)
                 rf[i] <= 32'd0;
-        end 
+        end
         else if (we) begin
-            rf[rd] <= (rd == 0) ? 32'd0 : wdata;  //x0 æ’ä¸º 0
+            rf[rd] <= (rd == 0) ? 32'd0 : wdata;
+            //x0 ºãÎª 0 , ÓÀÔ¶²»ÄÜ±»Ğ´Èë
         end
     end
 
-    assign rd1 = (rs1 == 0) ? 32'd0 : rf[rs1];
-    assign rd2 = (rs2 == 0) ? 32'd0 : rf[rs2];
+    // ============== ¶Á¶Ë¿ÚÅÔÂ·£¨bypass£©Âß¼­ ==============
+    // WB->ID Í¬ÅÄÅÔÂ·£º±¾ÖÜÆÚĞ´ÈëµÄÖµ£¬±¾ÖÜÆÚ¶ÁºóÃæ¾ÍÄÜ¿´µ½£»
+    // ·ñÔòÖ®ºóµÄµÚ 3 ÌõÖ¸Áî»á¶Áµ½¾ÉÖµ¡£
+    assign rd1 = (we && (rd != 5'd0) && (rd == rs1)) ? wdata :
+                 ((rs1 == 5'd0) ? 32'd0 : rf[rs1]);
+    assign rd2 = (we && (rd != 5'd0) && (rd == rs2)) ? wdata :
+                 ((rs2 == 5'd0) ? 32'd0 : rf[rs2]);
 
 endmodule

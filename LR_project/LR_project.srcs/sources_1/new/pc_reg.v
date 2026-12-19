@@ -1,20 +1,25 @@
 `timescale 1ns / 1ps
 
-// ===== æ¨¡å—è¯´æ˜ =====
-// ç¨‹åºè®¡æ•°å™¨ï¼šä¿å­˜å½“å‰æŒ‡ä»¤åœ°å€ã€‚
-// rst_n ä¸ºä½æœ‰æ•ˆå¤ä½ï¼›
-// ====================
+// ============================================================
+// ³ÌĞò¼ÆÊıÆ÷ pc_reg£¨IF È¡Ö¸¼¶£©£º±£´æµ±Ç°Ö¸ÁîµØÖ·¡£
+// rst_n µÍÓĞĞ§¸´Î»£»stall=1 ¶³½áÒ»ÅÄ
+// ============================================================
 
 module pc_reg(input wire        clk,
-              input wire        rst_n, 
-              input wire [31:0] pc_next,     //æ¥è‡ªtop 67è¡Œ
+              input wire        rst_n,
+              input wire        stall,
+              input wire [31:0] pc_next,     // ÏÂÒ»ÅÄ PC£¨À´×Ô if_stage µÄ·ÖÖ§Ñ¡Ôñ£©
+
               output reg [31:0] pc
-             );
-        
+              );
+
     always @(posedge clk or negedge rst_n)  begin
-        if (!rst_n) 
-           pc <= 32'h0;   //å¤ä½æ¸…é›¶
-        else 
-           pc <= pc_next;
+      if(!rst_n)
+         pc <= 32'h0;   //¸´Î»ÇåÁã
+      else if(stall) begin
+         ;            //¶³½áÒ»ÅÄ£¬±£³ÖÔ­Öµ
+      end
+      else
+         pc <= pc_next;
     end
 endmodule
