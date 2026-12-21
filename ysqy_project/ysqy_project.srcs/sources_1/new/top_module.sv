@@ -92,16 +92,14 @@ module top_module (
     );
 
     pc_branch u_pc_branch (
-        .decoder_pc_branch(decode_signal.pc_branch),
-        .opcode_i         (inst_data[6:0]),
-        .funct3_i         (inst_data[14:12]),
-        .pc_i             (inst_addr),
-        .imm_i            (imm_data),
-        .alu_result_i     (alu_res),
-        .zero_i           (alu_sig.zero),
-        .cmp_i            (alu_sig.cmp),
-        .pc_branch_o      (branch_taken),
-        .pc_addr_o        (branch_target)
+        .decode_signal_i (decode_signal),
+        .pc_i            (inst_addr),
+        .imm_i           (imm_i),
+        .alu_result_i    (alu_result_i),
+        .zero_i          (zero_i),
+        .cmp_i           (cmp_i),
+        .pc_branch_flag_o(pc_branch_flag_o),
+        .pc_addr_o       (pc_addr_o)
     );
 
     signal sl_done;

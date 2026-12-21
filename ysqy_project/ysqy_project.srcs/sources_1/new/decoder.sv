@@ -10,6 +10,10 @@
 //                ALU 将imm_O作为imm输入，输出的信号里有rs1sr_pc。
 //                如果是LUI，rs1 应为x0, 如果是AUIPC， rs1 应为pc。
 //                ！！：所有对于rs的操作都在regfile中完成
+//
+//  在五级流水线设计中，将regfile读数据提前到ID阶段。实际上可以不改动此文件的
+//  接口，只在顶层连线中把regfile的rs1、rs2输出连接到id-ex流水线寄存器输入口。
+//  如果有前递的话只需要在触发沿来临前将数据前递到对应的输入口上。
 // ==============================================================================
 module decoder (
     input  my_package::dualwords             inst_I,
@@ -185,13 +189,15 @@ module decoder (
                 end
 
                 `OP_BRCH_B: begin  // Branch logic uses funct3 and the ALU zero/cmp flags
+                    aluop_O = (funct3 != 010) || (funct3 != 011)? `ALU_OP_COUNT_SUB : `ALU_OP_ERROR;
+                    imm_O   = imm_b;
+                    decode_sig.pc_branch = `TRUE;
+                    decode_sig.sign_flag = (funct3 == 3'b100) || (funct3 == 3'b101);
                     case (funct3)
-                        3'b000, 3'b001, 3'b100, 3'b101, 3'b110, 3'b111: begin
-                            aluop_O = `ALU_OP_COUNT_SUB;
-                            imm_O   = imm_b;
-                            decode_sig.pc_branch = `TRUE;
-                            decode_sig.sign_flag = (funct3 == 3'b100) || (funct3 == 3'b101);
-                        end
+                        3'b000: decode_sig.jump_type = `JP_BEQ;
+                        3'b001: decode_sig.jump_type = `JP_BNE;
+                        3'b100, 3'b110: decode_sig.jump_type = `JP_BLT_BLTU;
+                        3'b101, 3'b111: decode_sig.jump_type = `JP_BGE_BGEU;
                         default: aluop_O = `ALU_OP_ERROR;
                     endcase
                 end
@@ -202,6 +208,7 @@ module decoder (
                     decode_sig.pc_branch = `TRUE;
                     decode_sig.link      = `TRUE;
                     decode_sig.reg_write = `TRUE;
+                    decode_sig.jump_type = `JP_J;
                 end
 
                 `OP_JALR_I: begin  // Clear bit 0 of rs1 + imm in the next-PC logic
@@ -212,6 +219,7 @@ module decoder (
                         decode_sig.pc_branch = `TRUE;
                         decode_sig.link      = `TRUE;
                         decode_sig.reg_write = `TRUE;
+                        decode_sig.jump_type = `JP_JR;
                     end
                 end
 

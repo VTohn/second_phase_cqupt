@@ -13,32 +13,43 @@ import my_package::*;
 //=============================================================================
 
 module if_id_reg (
-    input  signal    clk,
-    input  signal    rst,
-    input  signal    flush,
-    input  signal    stall,
-    input  dualwords inst_data_i,
-    output dualwords inst_data_o
+    input signal clk,
+    input signal rst,
+    input signal flush,
+    input signal stall,
+
+    input dualwords inst_data_i,
+    input dualwords inst_addr_i,
+
+    output dualwords inst_data_o,
+    output dualwords inst_addr_o
 );
 
     always_ff @(posedge clk) begin
 
         inst_data_o <= inst_data_i;
+        inst_addr_o <= inst_addr_i;
 
         if (rst == `RST_ENABLE) begin
             inst_data_o <= `DATA_WIDTH_ZERO;
+            inst_addr_o <= `DATA_WIDTH_ZERO;
 
         end else if (rst == `RST_DISABLE) begin
 
             case (flush)
 
-                `TRUE: inst_data_o <= `DATA_WIDTH_ZERO;
+                `TRUE: begin
+                    inst_data_o <= `DATA_WIDTH_ZERO;
+                    inst_addr_o <= `DATA_WIDTH_ZERO;
+                end
 
                 `FALSE: begin
                     if (stall == `TRUE) begin
                         inst_data_o <= inst_data_o;
+                        inst_addr_o <= inst_addr_o;
                     end else if (stall == `FALSE) begin
                         inst_data_o <= inst_data_i;
+                        inst_addr_o <= inst_addr_i;
                     end
                 end
 

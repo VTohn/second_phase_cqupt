@@ -2,30 +2,35 @@
 `include "./defines.vh"
 import my_package::*;
 module regfiles (
-    input [4:0] addr1_i,
-    input [4:0] addr2_i,
-    input dualwords write_data_i,
-    input [4:0] write_addr_i,
-    input signal reg_write,
-    input signal rs1rs_pc,
-    input signal rs1_zero,
-    input dualwords pc_data_i,
     input rst,
     input clk,
-    output dualwords rs1_o,
+
+    input           [4:0] addr1_i,       // 寄存器地址信号
+    input           [4:0] addr2_i,
+    input           [4:0] write_addr_i,  // 写入寄存器的地址
+    input signal          reg_write,     // 写使能
+    input dualwords       write_data_i,  // 需要写入的数据
+
+    input  signal    rs1rs_pc,   // AUIPC指令要求rs1来自pc
+    input  signal    rs1_zero,   // LUI指令要求rs1地址为0
+    input  dualwords pc_data_i,  // 输入pc的数据
+
+    output dualwords rs1_o,  // 被读出的寄存器数据
     output dualwords rs2_o
 );
     dualwords registers[32];
 
-    always_ff @(posedge clk) begin
+    always_ff @(posedge clk) begin  // write registers
         registers[0] <= `DATA_WIDTH_ZERO;  // $0 should always be 0
 
         if (rst == `TRUE) begin
             for (int i = 0; i < 32; i = i + 1) registers[i] <= `DATA_WIDTH_ZERO;
 
         end else if (rst == `FALSE) begin
+
             if (reg_write == `TRUE) begin
                 registers[write_addr_i] <= (write_addr_i == 0) ? `DATA_WIDTH_ZERO : write_data_i;
+
             end else if (reg_write == `FALSE) begin
                 registers[write_addr_i] <= registers[write_addr_i];
             end
@@ -33,7 +38,7 @@ module regfiles (
         end
     end
 
-    always_comb begin  // read out of the registers
+    always_comb begin  // read registers
         rs1_o = `DATA_WIDTH_ZERO;
         rs2_o = `DATA_WIDTH_ZERO;
 

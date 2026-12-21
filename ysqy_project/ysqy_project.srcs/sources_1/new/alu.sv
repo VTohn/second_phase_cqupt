@@ -9,9 +9,11 @@ module alu (
                               // THE RESULT IS THE 32BITS CPM (LOGIC) RESULT.
                               // I SHOULD SPECIFY THE LOGIC.
     input signal alurs_imm_I,
+
     input dualwords rs1_I,
     input dualwords rs2_I,
     input dualwords imm_I,
+
     output dualwords alu_O,
     output signal_t alu_sig_t_O // 用作分支，被pc_branch消费，不会被传输到级间寄存器
 );

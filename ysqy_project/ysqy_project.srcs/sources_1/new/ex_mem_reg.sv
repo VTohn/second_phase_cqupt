@@ -9,69 +9,51 @@ import my_package::*;
 //
 // stall信号由mem_data发出。上层模块应该异步检测此信号。
 //
+// 这里不应该有flush信号，因为跳转指令在ex阶段就已经完成了计算和验证。
+// 同理，在mem_wb阶段不会有stall信号，因为访存已经完成。
+//
 //==================================================================================
+typedef logic [4:0] addr;
 
 module ex_mem_reg (
     input  signal          clk,
     input  signal          rst,
-    input  signal          flush,
     input  signal          stall,
+    input  addr            rd_addr_i,
     input  dualwords       alu_i,
     input  dualwords       rs2_i,
     input  decode_signal_t decode_signal_i,
     output dualwords       addr_o,           // addr_i是输入。由alu_i提供
     output dualwords       wdata,            // write_data由regfile提供，见mem_data的说明
-    output signal          mem_read_o,       // 访问内存信号
-    output signal          mem_write_o,      // 存储数据信号
+    output addr            rd_addr_o,
     //                      sl_done,       save/ load 结束的标志，从外部传给mem_data
-    output mem_lenth       mem_lenth_o,      // 访存的字长
-    output signal          load_signed       // 是否是有符号字节/半字加载
+    output decode_signal_t decode_signal_o
 );
 
     always_ff @(posedge clk) begin
 
 
         if (rst == `RST_ENABLE) begin
-            addr_o      <= `DATA_WIDTH_ZERO;
-            wdata       <= `DATA_WIDTH_ZERO;
-            mem_read_o  <= `DATA_WIDTH_ZERO;
-            mem_write_o <= `DATA_WIDTH_ZERO;
-            mem_lenth_o <= `DATA_WIDTH_ZERO;
-            load_signed <= `DATA_WIDTH_ZERO;
+            addr_o          <= `DATA_WIDTH_ZERO;
+            wdata           <= `DATA_WIDTH_ZERO;
+            rd_addr_o       <= `DATA_WIDTH_ZERO;
+            decode_signal_o <= `DATA_WIDTH_ZERO;
 
         end else if (rst == `RST_DISABLE) begin
 
-            case (flush)
+            if (stall == `TRUE) begin
+                addr_o          <= addr_o;
+                wdata           <= wdata;
+                decode_signal_o <= decode_signal_o;
+                rd_addr_o       <= rd_addr_o;
 
-                `TRUE: begin
-                    addr_o      <= `DATA_WIDTH_ZERO;
-                    wdata       <= `DATA_WIDTH_ZERO;
-                    mem_read_o  <= `DATA_WIDTH_ZERO;
-                    mem_write_o <= `DATA_WIDTH_ZERO;
-                    mem_lenth_o <= `DATA_WIDTH_ZERO;
-                    load_signed <= `DATA_WIDTH_ZERO;
-                end
-                `FALSE: begin
-                    if (stall == `TRUE) begin
-                        addr_o      <= addr_o;
-                        wdata       <= wdata;
-                        mem_read_o  <= mem_read_o;
-                        mem_write_o <= mem_write_o;
-                        mem_lenth_o <= mem_lenth_o;
-                        load_signed <= load_signed;
+            end else if (stall == `FALSE) begin
+                addr_o          <= alu_i;
+                wdata           <= rs2_i;
+                decode_signal_o <= decode_signal_i;
+                rd_addr_o       <= rd_addr_i;
 
-                    end else if (stall == `FALSE) begin
-                        addr_o      <= alu_i;
-                        wdata       <= rs2_i;
-                        mem_read_o  <= decode_signal_i.mem_read;
-                        mem_write_o <= decode_signal_i.mem_write;
-                        mem_lenth_o <= decode_signal_i.mem_l;
-                        load_signed <= decode_signal_i.load_signed;
-                    end
-                end
-
-                default: ;
-            endcase
+            end
 
         end
     end

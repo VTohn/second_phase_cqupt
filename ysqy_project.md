@@ -7,6 +7,8 @@
 1. 现在遇到最大的设计问题是寄存器读端口的竞争。寄存器rs2一般来说会被alu直接读。但是实际上访存指令不仅有rs1+imm的alu运算，如果是存储指令的话rs2中的数据会被作为数据写进内存。 如果此时寄存器被同时读的话出来的数据会被后面的指令干扰。应该在ex或者id阶段任选其一，把rs1 rs2的获取全部放进去。
 查询了implementation的时序报告后，我认为放在id比较好。这也要在decoder模块中加入对应的逻辑和输出端口。
 
+实现：异步输出需要的寄存器地址，异步返回并输出数据。最后被id-ex同步输入。
+
 2-0.5. 可以做一个比较大的i-cache，IF部分就做一个发射队列。这样IF阶段就被拆分成两个模块：instruction-fetch&cache / launch_row 
 
 2-0.25. 为了满足alu数据冒险处理模块的需要，也得加一个已发射队列。
@@ -19,6 +21,35 @@ is it even necessary? 我们还是直接做前递吧，还要简单些。
 前递单元实际上更加简单……不需要分发stall信号，只需要更改id-ex交出的寄存器值…… 
 
 对于同一个寄存器 ~RAR~ ~WAW~ **RAW** ~WAR~ 才是主要的（当然这个是顺序执行的要求）
+
+3. regfile的写入和读出？
+在单周期模型中，周期n数据的写回发生在n到n+1的触发沿信号。这里的重点是decoder输出的reg_write写使能信号在触发沿不会变。
+但是在流水线CPU中，当进入mem-wb触发沿过去之后，decoder输出的写使能信号才会来到。但是此时时钟触发已经过去。
+
+mem-wb触发沿到来的时候，我们需要保证WE信号有效，wb_addr\wb_data稳定。这里的重点在于WE不能在触发沿附近跳变。寄存器堆的写入信号应该在ex-mem触发器之后就直接被传过来。
+我在犹豫什么……WE信号实际上并不重要，WE信号是组合输入进入regfile，并不是随着posedge到来才能被regfile读取？实际上只要写入的数据和addr稳定了之后都能正常写入？
+
+4. 前递模块要怎么实现？
+这个东西比较麻烦的就在于要怎么判断现在的依赖是哪一个……我在说什么？
+但是我们有一个基本的设计准则是可以确定的，我们前递模块写回的目的一定是ID-EX流水寄存器的对应输入。这个输入有可能是rs1也有可能是rs2。
+当然我们之前说过RAW是主要需要避免的东西，也就是前一个指令的rd是后面这个指令的rs1/rs2. 其实这样一来就感觉好处理得多。
+if(prev_rd_addr \== curr_rs1_addr) rs1_data_o = prev_rd_data
+if(prev_rd_addr == curr_rs2_addr) rs1_data_o = prev_rd_data
+
+当然，虽然curr_rs1/2一定是在id阶段解码后的addr，但这里的prev_rd 可能已经到了后面任意一个阶段，需要在前递模块内部一个buffer？可以是环形缓冲？需要设计读取
+
+那么在id级到id_ex_reg中，我们有：
+[id]  - read_register_addrs       - [forward_select]    - register_data         - [id_ex_reg]
+                                - [regfiles]
+                                                    - control_signal
+                                                    - immnum/rd_addr
+
+5. 分支跳转怎么实现？
+
+现在可以做一个静态预测器。当然有什么规律的确实是有点麻烦，直接预测跳转好了。
+当前的跳转依赖的是pc_branch所输出的pc_branch_o。这个是一个组合逻辑：当这个时候decoder输出有跳转(pc_branch信号)，那么根据对应的指令给出跳转地址。
+
+
 
 ---
 

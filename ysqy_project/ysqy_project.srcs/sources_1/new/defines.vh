@@ -51,6 +51,21 @@
 `define LS_WORD                     5'd15   // one word is 16 bits
 `define LS_DUALWORDS                5'd31
 
+// 分支跳转类型的定义，不对应实际的funct3
+`define JP_NOP                      3'b000
+`define JP_J                        3'b001
+`define JP_JR                       3'b010  // BEQ
+`define JP_BEQ                      3'b011  // BNE
+`define JP_BNE                      3'b100  // BLT, BLTU
+`define JP_BLT_BLTU                 3'b101  // BGE, BGEU 
+`define JP_BGE_BGEU                 3'b110
+
+
+
+
+
+
+
 // FSM          状态的定义
 `define S_IDLE                      1'b0
 `define S_PROCESS                   1'b1
