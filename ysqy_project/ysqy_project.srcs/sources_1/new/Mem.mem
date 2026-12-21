@@ -43,3 +43,7 @@ lh x13, 0(x0)
 lb x14, 8(x0)
 lui x15, 10496
 auipc x16, 32768
+addi x20, x0, 10
+add x18, x18, x19
+addi x19, x19, 1
+bge x20, x19, -8

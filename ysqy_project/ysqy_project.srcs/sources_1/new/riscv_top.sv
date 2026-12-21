@@ -5,20 +5,25 @@ import my_package::*;
 module riscv_top (
     input                        rst,
     input                        clk,
-    output dualwords             inst_addr_o,
-    output dualwords             inst_data_o,
-    output decode_signal_t       decode_signal_o,
-    output logic           [4:0] rs1_addr_o,
-    output logic           [4:0] rs2_addr_o,
-    output dualwords             rs1_data_o,
-    output dualwords             rs2_data_o,
-    output dualwords             alu_res_o,
-    output logic                 stall_o,
-    output dualwords             write_back_o
-);
+    output dualwords             write_data_wb_v,
+    output dualwords             pc_output_v,
+    output dualwords             inst_data_if_v,
+    output logic           [4:0] rs1_addr_id_v,
+    output logic           [4:0] rs2_addr_id_v,
+    output dualwords             rs1_data_id_v,
+    output dualwords             rs2_data_id_v,
+    output dualwords             imm_data_id_v,
+    output decode_signal_t       decode_signal_id_v,
 
-    signal    mem_stall;
-    signal    flush;
+    output dualwords       rs1_data_ex_v,
+    output dualwords       rs2_data_ex_v,
+    output dualwords       imm_data_ex_v,
+    output dualwords       alu_res_ex_v,
+    output decode_signal_t decode_signal_ex_v
+);
+    signal mem_stall;
+    signal flush;
+    assign flush = `FALSE;  // 目前还没有做控制冒险
 
     dualwords pc_jump_i;
     dualwords pc_output;
@@ -26,7 +31,7 @@ module riscv_top (
 
     pc_counter u_pc_counter (
         .pc_jump_i     (pc_jump_i),
-        .pc_jump_sign_i(pc_jump_sign_i),
+        .pc_jump_sign_i(pc_jump_sign_i),  // 这里的jump 和flag都已经在后面赋值
         .stall_flag_i  (mem_stall),
         .clk           (clk),
         .rst           (rst),
@@ -45,9 +50,20 @@ module riscv_top (
     dualwords inst_data_id;
     dualwords inst_addr_id;
 
-    //=========================== 
-    //      ID period 
-    //===========================
+    //====================================================================================
+    //
+    //  ID period: 
+    //      这里有两个模块：decoder 和 regile(read)。
+    //      输入为inst_data和inst_addr(pc)
+    //      
+    //      输出：  decode_signal   （由后面所有阶段消费，需要一路透穿）            INFO:
+    //              rd_addr         （由regfile(write)写回阶段消费，需要一路透传）  INFO:
+    //              aluop           （由alu消费）
+    //              rs1_data        （由alu计算阶段消费）
+    //              rs2_data        （由alu计算和mem存储数据消费）
+    //              imm_data        （由alu计算阶段消费，根据控制信号选择rs2/imm）
+    //
+    //====================================================================================
 
     if_id_reg u_if_id_reg (
         .clk        (clk),
@@ -83,29 +99,28 @@ module riscv_top (
 
     logic [4:0] rd_addr_wb;
     dualwords write_data_wb;
-    decode_signal_t decode_signal_wb;
 
-    regfiles u_regfiles (
-        .rst         (rst),
-        .clk         (clk),
-        .addr1_i     (rs1_addr_id),
-        .addr2_i     (rs2_addr_id),
-        .write_addr_i(rd_addr_wb),
-        .reg_write   (decode_signal_wb.reg_write),
-        .write_data_i(write_data_wb),
-        .rs1rs_pc    (decode_signal_id.rs1sr_pc),
-        .rs1_zero    (decode_signal_id.rs1_zero),
-        .pc_data_i   (inst_data_id),
-        .rs1_o       (rs1_data_id),
-        .rs2_o       (rs2_data_id)
-    );
-
-    //=========================== 
-    //      EX period 
-    //===========================
+    //===========================================================================================
+    //
+    //  EX period: 
+    //      这里有两个模块：alu和异步的pc_branch
+    //      
+    //      输入：  decode_signal   （由后面所有阶段消费，需要一路透穿）            INFO:
+    //              rd_addr         （由regfile(write)写回阶段消费，需要一路透传）  INFO:
+    //              rs2_data        （由alu计算和mem存储数据消费，需要一路透传到mem）   INFO:
+    //              aluop           （由alu消费）
+    //              rs1_data        （由alu计算阶段消费）
+    //              imm_data        （由alu计算阶段消费，根据控制信号选择rs2/imm）
+    //
+    //      输出：  alu_result      （alu的输出计算结果。如果有访存，在mem阶段是偏移地址）
+    //              signal_t        （alu输出的跳转控制信号，配合decode_signal异步进入pc_branch
+    //                                  pc_branch输出是否跳转和跳转地址）
+    //              ddecode_signal
+    //
+    //===========================================================================================
 
     signal [3:0] aluop_ex;
-    dualwords imm_ex;
+    dualwords imm_data_ex;
     dualwords rs1_data_ex;
     dualwords rs2_data_ex;
     dualwords inst_addr_ex;
@@ -125,7 +140,7 @@ module riscv_top (
         .rd_i          (rd_addr_id),
         .decode_sig_t_i(decode_signal_id),
         .aluop_o       (aluop_ex),
-        .imm_o         (imm_ex),
+        .imm_o         (imm_data_ex),
         .rs1_o         (rs1_data_ex),
         .rs2_o         (rs2_data_ex),
         .pc_o          (inst_addr_ex),
@@ -143,7 +158,7 @@ module riscv_top (
         .alurs_imm_I(decode_signal_ex.alusc_imm),
         .rs1_I      (rs1_data_ex),
         .rs2_I      (rs2_data_ex),
-        .imm_I      (imm_data_id),
+        .imm_I      (imm_data_ex),
         .alu_O      (alu_res_ex),
         .alu_sig_t_O(alu_sig_o)
     );
@@ -154,7 +169,7 @@ module riscv_top (
     pc_branch u_pc_branch (
         .decode_signal_i (decode_signal_ex),
         .pc_i            (inst_addr_ex),      // TODO: PC NEEDS TO BE TRANSMIT INTO THE EX PERIOD
-        .imm_i           (imm_ex),
+        .imm_i           (imm_data_ex),
         .alu_result_i    (alu_res_ex),
         .zero_i          (alu_sig_o.zero),
         .cmp_i           (alu_sig_o.cmp),
@@ -165,9 +180,25 @@ module riscv_top (
     assign pc_jump_i = pc_branch_data_o;
     assign pc_jump_sign_i = pc_branch_flag_o;
 
-    //================================
-    //      MEM PERIOD
-    //================================
+    //===========================================================================================
+    //
+    //  MEM period:
+    //      这里就只有一个模块：mem_data
+    //
+    //  需要注意的是：这里需要根据decode_signal来判断这条指令是否是访存指令。
+    //          如果是，那么alu_result会被输入进mem_data作为偏移后的访存地址；
+    //          如果不是，那么这个上层模块应该将alu_result原样输进regfiles的写端口。
+    //
+    //      输入：  decode_signal   （由后面所有阶段消费，需要一路透穿）            INFO:
+    //              rd_addr         （由regfile(write)写回阶段消费，需要一路透传）  INFO:
+    //              rs2_data        （作为write_data被消费）                        INFO:
+    //              alu_result
+    //
+    //      输出：  write_back_data
+    //              rd_addr
+    //              ddecode_signal
+    //
+    //===========================================================================================
 
     dualwords addr_mem;
     dualwords alu_res_mem;
@@ -188,12 +219,13 @@ module riscv_top (
     );
 
     signal sl_done;
-    dualwords mem_read_data_o;
+    assign sl_done = `TRUE;
+    dualwords   mem_read_data_o;
     data_trap_t mem_trap;
 
     mem_data u_mem_data (
         .addr_i     (addr_mem),
-        .wdata      (alu_res_mem),
+        .wdata      (rs2_data_ex),
         .mem_read_i (decode_signal_mem.mem_read),
         .mem_write_i(decode_signal_mem.mem_write),
         .sl_done    (sl_done),
@@ -206,7 +238,63 @@ module riscv_top (
         .traps_o    (mem_trap)
     );
 
-    assign decode_signal_wb = decode_signal_mem;
-    assign write_data_wb = (decode_signal_wb.mem_read == `TRUE) ? mem_read_data_o : alu_res_mem;
+    //===========================================================================================
+    //  
+    //  WB period:
+    //      我们需要搞清楚regfiles的端口到底都是干啥的。首先：
+    //          读端口（在id阶段产生）：
+    //                  rs1_addr rs1_data
+    //                  rs2_addr rs2_data
+    //          写端口：
+    //              这里需要注明的是mem_wb到底有没有这个流水线寄存器呢？实际上
+    //              是有的，就是regfiles的写端口本身自带的ff触发器。问题在于我
+    //              们要怎么理解它的时序？
+    //              well  实际上，在mem 阶段的数据准备好了之后，当数据已经放到
+    //              写端口之后就已经算是准备好了……所有的控制信号就是mem 阶段放
+    //              出来的
+    //
+    //===========================================================================================
+
+    // pc_data_i 是U型指令需要的pc数据，即在ex之前的。
+    regfiles u_regfiles (
+        .rst         (rst),
+        .clk         (clk),
+        .rs1rs_pc    (decode_signal_id.rs1sr_pc),
+        .rs1_zero    (decode_signal_id.rs1_zero),
+        .reg_write   (decode_signal_mem.reg_write),
+        .addr1_i     (rs1_addr_id),
+        .addr2_i     (rs2_addr_id),
+        .write_addr_i(rd_addr_wb),
+        .write_data_i(write_data_wb),
+        .pc_data_i   (inst_data_id),
+        .rs1_o       (rs1_data_id),
+        .rs2_o       (rs2_data_id)
+    );
+    // verilog_format: off
+
+    // 这里需要注意的是，每一个变量名的后缀都应该是经过了哪一个阶段。但是wb后
+    // 面已经没有阶段了，输入进reg(wb阶段)的信号，按照这个命名方法实际上应该是 _mem
+    assign write_data_wb    = (decode_signal_mem.mem_read == `TRUE) ? mem_read_data_o : alu_res_mem;
+
+    assign write_data_wb_v  = write_data_wb;
+    assign pc_output_v      = pc_output;
+    assign inst_data_if_v   = inst_data_if;
+
+    assign rs1_addr_id_v    = rs1_addr_id;
+    assign rs2_addr_id_v    = rs2_addr_id;
+    assign rs1_data_id_v    = rs1_data_id;
+    assign rs2_data_id_v    = rs2_data_id;
+    assign imm_data_id_v    = imm_data_id;
+
+    assign decode_signal_id_v = decode_signal_id;
+
+    assign rs1_data_ex_v    = rs1_data_ex;
+    assign rs2_data_ex_v    = rs2_data_ex;
+    assign alu_res_ex_v     = alu_res_ex;
+    assign imm_data_ex_v    = imm_data_ex;
+
+    assign decode_signal_ex_v = decode_signal_ex;
+
+    // verilog_format: on
 
 endmodule

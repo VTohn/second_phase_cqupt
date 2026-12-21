@@ -5,15 +5,14 @@ module regfiles (
     input rst,
     input clk,
 
+    input signal          reg_write,     // 写使能
+    input signal          rs1rs_pc,      // AUIPC指令要求rs1来自pc
+    input signal          rs1_zero,      // LUI指令要求rs1地址为0
     input           [4:0] addr1_i,       // 寄存器地址信号
     input           [4:0] addr2_i,
     input           [4:0] write_addr_i,  // 写入寄存器的地址
-    input signal          reg_write,     // 写使能
     input dualwords       write_data_i,  // 需要写入的数据
-
-    input  signal    rs1rs_pc,   // AUIPC指令要求rs1来自pc
-    input  signal    rs1_zero,   // LUI指令要求rs1地址为0
-    input  dualwords pc_data_i,  // 输入pc的数据
+    input dualwords       pc_data_i,     // 输入pc的数据
 
     output dualwords rs1_o,  // 被读出的寄存器数据
     output dualwords rs2_o

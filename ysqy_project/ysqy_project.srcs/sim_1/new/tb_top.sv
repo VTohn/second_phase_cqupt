@@ -1,20 +1,46 @@
 `timescale 1ns / 1ps
 
+import my_package::*;
 module tb_top;
-    logic clk;
-    logic rst;
+    logic                 clk;
+    logic                 rst;
 
-    wire [31:0] inst_addr_o;
-    wire [31:0] inst_data_o;
-    wire [31:0] write_back_o;
 
-    top_module uut (
-        .clk(clk),
-        .rst(rst),
-        .inst_addr_o(inst_addr_o),
-        .inst_data_o(inst_data_o),
-        .write_back_o(write_back_o)
-        // 其他输出端口不连接也可以；不要试图在这里接 decode_signal_o 这个结构体
+    dualwords             write_data_wb_v;
+    dualwords             pc_output_v;
+    dualwords             inst_data_if_v;
+
+    logic           [4:0] rs1_addr_id_v;
+    logic           [4:0] rs2_addr_id_v;
+    dualwords             rs1_data_id_v;
+    dualwords             rs2_data_id_v;
+    dualwords             imm_data_id_v;
+    decode_signal_t       decode_signal_id_v;
+
+    dualwords             rs1_data_ex_v;
+    dualwords             rs2_data_ex_v;
+    dualwords             imm_data_ex_v;
+    dualwords             alu_res_ex_v;
+    decode_signal_t       decode_signal_ex_v;
+
+
+    riscv_top uut (
+        .rst               (rst),
+        .clk               (clk),
+        .write_data_wb_v   (write_data_wb_v),
+        .pc_output_v       (pc_output_v),
+        .inst_data_if_v    (inst_data_if_v),
+        .rs1_addr_id_v     (rs1_addr_id_v),
+        .rs2_addr_id_v     (rs2_addr_id_v),
+        .rs1_data_id_v     (rs1_data_id_v),
+        .rs2_data_id_v     (rs2_data_id_v),
+        .imm_data_id_v     (imm_data_id_v),
+        .decode_signal_id_v(decode_signal_id_v),
+        .rs1_data_ex_v     (rs1_data_ex_v),
+        .rs2_data_ex_v     (rs2_data_ex_v),
+        .imm_data_ex_v     (imm_data_ex_v),
+        .alu_res_ex_v      (alu_res_ex_v),
+        .decode_signal_ex_v(decode_signal_ex_v)
     );
 
     initial begin
@@ -23,7 +49,7 @@ module tb_top;
     end
 
     always @(negedge clk) begin
-        $display("pc:%08h，inst:%08h，regfine:%p", inst_addr_o, inst_data_o,
+        $display("pc:%08h，inst:%08h，regfine:%p", pc_output_v, inst_data_if_v,
                  uut.u_regfiles.registers);
     end
 
