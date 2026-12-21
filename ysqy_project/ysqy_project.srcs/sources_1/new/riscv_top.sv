@@ -203,6 +203,7 @@ module riscv_top (
     dualwords addr_mem;
     dualwords alu_res_mem;
     decode_signal_t decode_signal_mem;
+    dualwords rs2_data_mem;
 
     ex_mem_reg u_ex_mem_reg (
         .clk            (clk),
@@ -212,9 +213,9 @@ module riscv_top (
         .rs2_i          (rs2_data_ex),
         .rd_addr_i      (rd_addr_ex),
         .decode_signal_i(decode_signal_ex),
-        .addr_o         (addr_mem),
+        .addr_o         (alu_res_mem),
         .rd_addr_o      (rd_addr_wb),
-        .wdata          (alu_res_mem),
+        .wdata          (rs2_data_mem),
         .decode_signal_o(decode_signal_mem)
     );
 
@@ -224,8 +225,8 @@ module riscv_top (
     data_trap_t mem_trap;
 
     mem_data u_mem_data (
-        .addr_i     (addr_mem),
-        .wdata      (rs2_data_ex),
+        .addr_i     (alu_res_mem),
+        .wdata      (rs2_data_mem),
         .mem_read_i (decode_signal_mem.mem_read),
         .mem_write_i(decode_signal_mem.mem_write),
         .sl_done    (sl_done),
@@ -274,7 +275,8 @@ module riscv_top (
 
     // 这里需要注意的是，每一个变量名的后缀都应该是经过了哪一个阶段。但是wb后
     // 面已经没有阶段了，输入进reg(wb阶段)的信号，按照这个命名方法实际上应该是 _mem
-    assign write_data_wb    = (decode_signal_mem.mem_read == `TRUE) ? mem_read_data_o : alu_res_mem;
+   // assign write_data_wb    = (decode_signal_mem.mem_read == `TRUE) ? mem_read_data_o : alu_res_mem;
+   assign write_data_wb = alu_res_mem;
 
     assign write_data_wb_v  = write_data_wb;
     assign pc_output_v      = pc_output;
