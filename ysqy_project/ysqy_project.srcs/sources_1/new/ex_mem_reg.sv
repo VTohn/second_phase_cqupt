@@ -13,22 +13,25 @@ import my_package::*;
 // 同理，在mem_wb阶段不会有stall信号，因为访存已经完成。
 //
 //==================================================================================
-typedef logic [4:0] addr;
 
+// verilog_format: off
 module ex_mem_reg (
     input  signal          clk,
     input  signal          rst,
     input  signal          stall,
-    input  addr            rd_addr_i,
+
+    input  reg_addr        rd_addr_i,
     input  dualwords       alu_i,
     input  dualwords       rs2_i,
     input  decode_signal_t decode_signal_i,
+
     output dualwords       addr_o,           // addr_i是输入。由alu_i提供
     output dualwords       wdata,            // write_data由regfile提供，见mem_data的说明
-    output addr            rd_addr_o,
-    //                      sl_done,       save/ load 结束的标志，从外部传给mem_data
+    output reg_addr        rd_addr_o,
+    //                     sl_done,       save/ load 结束的标志，从外部传给mem_data
     output decode_signal_t decode_signal_o
 );
+// verilog_format: on
 
     always_ff @(posedge clk) begin
 

@@ -38,6 +38,15 @@ if(prev_rd_addr == curr_rs2_addr) rs1_data_o = prev_rd_data
 
 当然，虽然curr_rs1/2一定是在id阶段解码后的addr，但这里的prev_rd 可能已经到了后面任意一个阶段，需要在前递模块内部一个buffer？可以是环形缓冲？需要设计读取
 
+问题在于wb的数据到底算哪里的？
+
+| IF | ID | EX | MEM | WB |
+
+当一个指令在ID阶段末尾而其依赖在MEM阶段末尾时，显然无法被转发。因为上升沿来临时还没写进reg
+当一条指令在EX阶段末尾呢？更不用说。
+但是如果在WB阶段末尾就可以讨论，因为WB阶段就是写回的阶段。在mem_wb寄存器中间的ff一旦来到触发沿t，那么显然的，这个数据可以被看作正在写回。也就是说，如果一条指令在这个触发沿t过后进入ID，就能读到对应的寄存器数据。
+
+
 那么在id级到id_ex_reg中，我们有：
 [id]  - read_register_addrs       - [forward_select]    - register_data         - [id_ex_reg]
                                 - [regfiles]

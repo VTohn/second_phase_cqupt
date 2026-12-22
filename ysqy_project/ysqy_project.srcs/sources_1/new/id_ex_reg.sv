@@ -7,6 +7,7 @@ import my_package::*;
 // 
 // rs1和rs2输入应该会在id_ex_reg之前被前递单元异步赋值。
 
+// verilog_format: off
 module id_ex_reg (
     input signal clk,
     input signal rst,
@@ -18,7 +19,7 @@ module id_ex_reg (
     input dualwords             rs1_i,
     input dualwords             rs2_i,
     input dualwords             pc_i,
-    input logic           [4:0] rd_i,
+    input reg_addr              rd_i,
     input decode_signal_t       decode_sig_t_i,
 
     output logic           [3:0] aluop_o,
@@ -26,9 +27,10 @@ module id_ex_reg (
     output dualwords             rs1_o,
     output dualwords             rs2_o,
     output dualwords             pc_o,
-    output logic           [4:0] rd_o,
+    output reg_addr              rd_o,
     output decode_signal_t       decode_sig_t_o
 );
+// verilog_format: on
 
     always_ff @(posedge clk) begin
         aluop_o        <= aluop_i;

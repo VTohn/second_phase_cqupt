@@ -21,6 +21,10 @@ module tb_top;
     dualwords             rs2_data_ex_v;
     dualwords             imm_data_ex_v;
     dualwords             alu_res_ex_v;
+    dualwords             forward_rs1_data_v;
+    dualwords             forward_rs2_data_v;
+    signal                forward_rs1_flag_v;
+    signal                forward_rs2_flag_v;
     decode_signal_t       decode_signal_ex_v;
 
 
@@ -40,6 +44,10 @@ module tb_top;
         .rs2_data_ex_v     (rs2_data_ex_v),
         .imm_data_ex_v     (imm_data_ex_v),
         .alu_res_ex_v      (alu_res_ex_v),
+        .forward_rs1_data_v(forward_rs1_data_v),
+        .forward_rs2_data_v(forward_rs2_data_v),
+        .forward_rs1_flag_v(forward_rs1_flag_v),
+        .forward_rs2_flag_v(forward_rs2_flag_v),
         .decode_signal_ex_v(decode_signal_ex_v)
     );
 

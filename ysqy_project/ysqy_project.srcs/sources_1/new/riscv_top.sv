@@ -19,7 +19,14 @@ module riscv_top (
     output dualwords       rs2_data_ex_v,
     output dualwords       imm_data_ex_v,
     output dualwords       alu_res_ex_v,
-    output decode_signal_t decode_signal_ex_v
+    output dualwords       forward_rs1_data_v,
+    output dualwords       forward_rs2_data_v,
+    output signal          forward_rs1_flag_v,
+    output signal          forward_rs2_flag_v,
+    output decode_signal_t decode_signal_ex_v,
+
+    output reg_addr        rd_addr_wb_v,
+    output decode_signal_t decode_signal_mem_v
 );
     signal mem_stall;
     signal flush;
@@ -124,6 +131,8 @@ module riscv_top (
     dualwords rs1_data_ex;
     dualwords rs2_data_ex;
     dualwords inst_addr_ex;
+    dualwords rs1_data_forwarded;  // assigned in forwards_detecting
+    dualwords rs2_data_forwarded;  // assigned in forwards_detecting
     logic [4:0] rd_addr_ex;
     decode_signal_t decode_signal_ex;
 
@@ -134,8 +143,8 @@ module riscv_top (
         .stall         (mem_stall),
         .aluop_i       (aluop_id),
         .imm_i         (imm_data_id),
-        .rs1_i         (rs1_data_id),
-        .rs2_i         (rs2_data_id),
+        .rs1_i         (rs1_data_forwarded),
+        .rs2_i         (rs2_data_forwarded),
         .pc_i          (inst_addr_id),
         .rd_i          (rd_addr_id),
         .decode_sig_t_i(decode_signal_id),
@@ -200,7 +209,7 @@ module riscv_top (
     //
     //===========================================================================================
 
-    dualwords addr_mem;
+    // dualwords addr_mem;      INFO: I don't know what is it used for. I think I'll maybe just comment it.
     dualwords alu_res_mem;
     decode_signal_t decode_signal_mem;
     dualwords rs2_data_mem;
@@ -271,14 +280,43 @@ module riscv_top (
         .rs1_o       (rs1_data_id),
         .rs2_o       (rs2_data_id)
     );
+
+    //=========================
+    //forward_detecting 
+    //=========================
+    signal forward_rs1_flag;
+    signal forward_rs2_flag;
+    dualwords forward_rs1_data;
+    dualwords forward_rs2_data;
+    forwards_detecting u_forwards_datecting (
+        .rd_addr_ex      (rd_addr_ex),
+        .rd_addr_mem     (rd_addr_wb),
+        .rs1_addr_id     (rs1_addr_id),
+        .rs2_addr_id     (rs2_addr_id),
+        .alu_res_ex      (alu_res_ex),
+        .alu_res_mem     (alu_res_mem),
+        .mem_read_mem    (decode_signal_mem.mem_read),
+        .mem_write_mem   (decode_signal_mem.mem_write),
+        .forward_rs1_flag(forward_rs1_flag),
+        .forward_rs2_flag(forward_rs2_flag),
+        .forward_rs1_data(forward_rs1_data),
+        .forward_rs2_data(forward_rs2_data)
+    );
+
+    assign rs1_data_forwarded = forward_rs1_flag ? forward_rs1_data : rs1_data_id;
+    assign rs2_data_forwarded = forward_rs2_flag ? forward_rs2_data : rs2_data_id;
+    assign write_data_wb    = (decode_signal_mem.mem_read == `TRUE) ? mem_read_data_o : alu_res_mem;
+
     // verilog_format: off
 
     // 这里需要注意的是，每一个变量名的后缀都应该是经过了哪一个阶段。但是wb后
     // 面已经没有阶段了，输入进reg(wb阶段)的信号，按照这个命名方法实际上应该是 _mem
-   // assign write_data_wb    = (decode_signal_mem.mem_read == `TRUE) ? mem_read_data_o : alu_res_mem;
-   assign write_data_wb = alu_res_mem;
+    // assign write_data_wb    = (decode_signal_mem.mem_read == `TRUE) ? mem_read_data_o : alu_res_mem;
+    //assign write_data_wb = alu_res_mem;
 
     assign write_data_wb_v  = write_data_wb;
+    assign rd_addr_wb_v     = rd_addr_wb;
+
     assign pc_output_v      = pc_output;
     assign inst_data_if_v   = inst_data_if;
 
@@ -294,8 +332,15 @@ module riscv_top (
     assign rs2_data_ex_v    = rs2_data_ex;
     assign alu_res_ex_v     = alu_res_ex;
     assign imm_data_ex_v    = imm_data_ex;
+    assign forward_rs1_flag_v = forward_rs1_flag;
+    assign forward_rs2_flag_v = forward_rs2_flag;
+    assign forward_rs1_data_v = forward_rs1_data;
+    assign forward_rs2_data_v = forward_rs2_data;
+
 
     assign decode_signal_ex_v = decode_signal_ex;
+
+    assign decode_signal_mem_v = decode_signal_mem;
 
     // verilog_format: on
 

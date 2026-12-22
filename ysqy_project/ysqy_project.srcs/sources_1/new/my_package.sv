@@ -3,6 +3,7 @@ package my_package;
     typedef logic [31:0] dualwords;
     typedef logic signal;
     typedef logic [4:0] mem_lenth;
+    typedef logic [4:0] reg_addr;
 
     typedef struct packed {
         dualwords res_logic;
