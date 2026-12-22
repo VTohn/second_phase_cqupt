@@ -67,7 +67,7 @@ module tb_top;
         repeat (2) @(posedge clk);
         @(negedge clk);
         rst = 0;
-        #2000;
+        #5000;
         $finish;
     end
 endmodule

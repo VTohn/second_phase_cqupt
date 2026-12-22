@@ -111,6 +111,7 @@ module mem_data #(
                 end
             end
             `S_PROCESS: begin
+                stall_o = `TRUE;
                 if (sl_done == `TRUE) begin
                     stall_o = `FALSE;
                     next_state = `S_IDLE;
@@ -130,7 +131,8 @@ module mem_data #(
         end else begin
             current_state <= next_state;
 
-            if (access_active && !access_misaligned && !access_out_of_range) begin
+            // The caller holds the request through completion; accept it only in IDLE.
+            if (current_state == `S_IDLE && access_active && !access_misaligned && !access_out_of_range) begin
                 if (mem_read_i) begin
                     case (mem_lenth_i)
                         `LS_BYTE: begin
@@ -151,7 +153,7 @@ module mem_data #(
                     rdata <= `DATA_WIDTH_ZERO;
                 end
 
-            end else if (access_active) begin
+            end else if (current_state == `S_IDLE && access_active) begin
                 rdata <= `DATA_WIDTH_ZERO;
             end
         end

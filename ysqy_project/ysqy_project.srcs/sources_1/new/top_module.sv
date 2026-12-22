@@ -67,7 +67,8 @@ module top_module (
         .addr2_i     (rs2_addr),
         .write_data_i(write_back),
         .write_addr_i(rd_addr),
-        .reg_write   (decode_signal.reg_write),
+        .reg_write   (decode_signal.reg_write && !stall_flag &&
+                      !(traps_o.unaligned_trap || traps_o.accessing_trap)),
         .rs1rs_pc    (decode_signal.rs1sr_pc),
         .rs1_zero    (decode_signal.rs1_zero),
         .pc_data_i   (inst_addr),
@@ -94,12 +95,12 @@ module top_module (
     pc_branch u_pc_branch (
         .decode_signal_i (decode_signal),
         .pc_i            (inst_addr),
-        .imm_i           (imm_i),
-        .alu_result_i    (alu_result_i),
-        .zero_i          (zero_i),
-        .cmp_i           (cmp_i),
-        .pc_branch_flag_o(pc_branch_flag_o),
-        .pc_addr_o       (pc_addr_o)
+        .imm_i           (imm_data),
+        .alu_result_i    (alu_res),
+        .zero_i          (alu_sig.zero),
+        .cmp_i           (alu_sig.cmp),
+        .pc_branch_flag_o(branch_taken),
+        .pc_addr_o       (branch_target)
     );
 
     signal sl_done;

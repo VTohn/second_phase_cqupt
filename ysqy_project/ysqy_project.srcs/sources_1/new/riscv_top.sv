@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-`include "./decoder.sv"
+`include "./defines.vh"
 import my_package::*;
 
 module riscv_top (
@@ -29,8 +29,8 @@ module riscv_top (
     output decode_signal_t decode_signal_mem_v
 );
     signal mem_stall;
-    signal flush;
-    assign flush = `FALSE;  // 目前还没有做控制冒险
+    signal operand_wait, front_stall, redirect;
+    assign front_stall = mem_stall || (operand_wait && !redirect);
 
     dualwords pc_jump_i;
     dualwords pc_output;
@@ -39,7 +39,7 @@ module riscv_top (
     pc_counter u_pc_counter (
         .pc_jump_i     (pc_jump_i),
         .pc_jump_sign_i(pc_jump_sign_i),  // 这里的jump 和flag都已经在后面赋值
-        .stall_flag_i  (mem_stall),
+        .stall_flag_i  (front_stall),
         .clk           (clk),
         .rst           (rst),
         .pc_output     (pc_output)        // the addr of the instruction, AKA pc
@@ -75,8 +75,8 @@ module riscv_top (
     if_id_reg u_if_id_reg (
         .clk        (clk),
         .rst        (rst),
-        .flush      (flush),
-        .stall      (mem_stall),
+        .flush      (redirect),
+        .stall      (front_stall),
         .inst_data_i(inst_data_if),
         .inst_addr_i(inst_addr_if),
         .inst_data_o(inst_data_id),
@@ -89,6 +89,15 @@ module riscv_top (
     logic [3:0] aluop_id;
     dualwords imm_data_id;
     decode_signal_t decode_signal_id;
+    signal uses_rs1_id, uses_rs2_id;
+
+    // Raw instruction fields can be immediates, not register operands.
+    assign uses_rs2_id = (inst_data_id[6:0] == `OP_COMMON_R) ||
+                         decode_signal_id.mem_write ||
+                         (decode_signal_id.pc_branch && inst_data_id[6:0] == `OP_BRCH_B);
+    assign uses_rs1_id = uses_rs2_id || decode_signal_id.mem_read ||
+                         (inst_data_id[6:0] == `OP_COMMON_I) ||
+                         (decode_signal_id.pc_branch && inst_data_id[6:0] == `OP_JALR_I);
 
     decoder u_decoder (
         .inst_I        (inst_data_id),
@@ -139,7 +148,7 @@ module riscv_top (
     id_ex_reg u_id_ex_reg (
         .clk           (clk),
         .rst           (rst),
-        .flush         (flush),
+        .flush         (redirect || (operand_wait && !mem_stall)),
         .stall         (mem_stall),
         .aluop_i       (aluop_id),
         .imm_i         (imm_data_id),
@@ -177,7 +186,7 @@ module riscv_top (
 
     pc_branch u_pc_branch (
         .decode_signal_i (decode_signal_ex),
-        .pc_i            (inst_addr_ex),      // TODO: PC NEEDS TO BE TRANSMIT INTO THE EX PERIOD
+        .pc_i            (inst_addr_ex),
         .imm_i           (imm_data_ex),
         .alu_result_i    (alu_res_ex),
         .zero_i          (alu_sig_o.zero),
@@ -187,7 +196,9 @@ module riscv_top (
     );
 
     assign pc_jump_i = pc_branch_data_o;
-    assign pc_jump_sign_i = pc_branch_flag_o;
+    // Do not squash younger instructions until the resolving instruction can advance.
+    assign redirect = pc_branch_flag_o && !mem_stall;
+    assign pc_jump_sign_i = redirect;
 
     //===========================================================================================
     //
@@ -211,6 +222,7 @@ module riscv_top (
 
     // dualwords addr_mem;      INFO: I don't know what is it used for. I think I'll maybe just comment it.
     dualwords alu_res_mem;
+    dualwords link_pc_mem;
     decode_signal_t decode_signal_mem;
     dualwords rs2_data_mem;
 
@@ -228,10 +240,21 @@ module riscv_top (
         .decode_signal_o(decode_signal_mem)
     );
 
+    // Carry the link instruction's PC alongside EX/MEM without changing its ports.
+    always_ff @(posedge clk) begin
+        if (rst) link_pc_mem <= '0;
+        else if (!mem_stall) link_pc_mem <= inst_addr_ex;
+    end
+
     signal sl_done;
     assign sl_done = `TRUE;
     dualwords   mem_read_data_o;
     data_trap_t mem_trap;
+    signal mem_result_ready, mem_reg_write;
+
+    assign mem_result_ready = !mem_stall;
+    assign mem_reg_write = decode_signal_mem.reg_write &&
+                           !(mem_trap.unaligned_trap || mem_trap.accessing_trap);
 
     mem_data u_mem_data (
         .addr_i     (alu_res_mem),
@@ -271,12 +294,12 @@ module riscv_top (
         .clk         (clk),
         .rs1rs_pc    (decode_signal_id.rs1sr_pc),
         .rs1_zero    (decode_signal_id.rs1_zero),
-        .reg_write   (decode_signal_mem.reg_write),
+        .reg_write   (mem_reg_write && mem_result_ready),
         .addr1_i     (rs1_addr_id),
         .addr2_i     (rs2_addr_id),
         .write_addr_i(rd_addr_wb),
         .write_data_i(write_data_wb),
-        .pc_data_i   (inst_data_id),
+        .pc_data_i   (inst_addr_id),
         .rs1_o       (rs1_data_id),
         .rs2_o       (rs2_data_id)
     );
@@ -288,24 +311,47 @@ module riscv_top (
     signal forward_rs2_flag;
     dualwords forward_rs1_data;
     dualwords forward_rs2_data;
-    forwards_detecting u_forwards_datecting (
-        .rd_addr_ex      (rd_addr_ex),
-        .rd_addr_mem     (rd_addr_wb),
-        .rs1_addr_id     (rs1_addr_id),
-        .rs2_addr_id     (rs2_addr_id),
+    signal alu_forward_rs1, alu_forward_rs2;
+    dualwords alu_forward_data_rs1, alu_forward_data_rs2;
+    signal ex_rs1, ex_rs2, mem_rs1, mem_rs2;
+    signal ex_alu_writer, mem_alu_writer;
+
+    assign ex_rs1 = uses_rs1_id && decode_signal_ex.reg_write && rd_addr_ex != '0 && rs1_addr_id == rd_addr_ex;
+    assign ex_rs2 = uses_rs2_id && decode_signal_ex.reg_write && rd_addr_ex != '0 && rs2_addr_id == rd_addr_ex;
+    assign mem_rs1 = uses_rs1_id && mem_reg_write && rd_addr_wb != '0 && rs1_addr_id == rd_addr_wb;
+    assign mem_rs2 = uses_rs2_id && mem_reg_write && rd_addr_wb != '0 && rs2_addr_id == rd_addr_wb;
+    assign ex_alu_writer = decode_signal_ex.reg_write && !decode_signal_ex.mem_read && !decode_signal_ex.link;
+    assign mem_alu_writer = mem_reg_write && !decode_signal_mem.link;
+    assign operand_wait = decode_signal_ex.mem_read && (ex_rs1 || ex_rs2);
+
+    forwards_detecting u_forwards_detecting (
+        .rd_addr_ex      (ex_alu_writer  ? rd_addr_ex : 5'd0),
+        .rd_addr_mem     (mem_alu_writer ? rd_addr_wb : 5'd0),
+        .rs1_addr_id     (uses_rs1_id ? rs1_addr_id : 5'd0),
+        .rs2_addr_id     (uses_rs2_id ? rs2_addr_id : 5'd0),
         .alu_res_ex      (alu_res_ex),
         .alu_res_mem     (alu_res_mem),
         .mem_read_mem    (decode_signal_mem.mem_read),
         .mem_write_mem   (decode_signal_mem.mem_write),
-        .forward_rs1_flag(forward_rs1_flag),
-        .forward_rs2_flag(forward_rs2_flag),
-        .forward_rs1_data(forward_rs1_data),
-        .forward_rs2_data(forward_rs2_data)
+        .forward_rs1_flag(alu_forward_rs1),
+        .forward_rs2_flag(alu_forward_rs2),
+        .forward_rs1_data(alu_forward_data_rs1),
+        .forward_rs2_data(alu_forward_data_rs2)
     );
 
+    // EX shadows MEM even for an unready load. Never select the older value.
+    assign forward_rs1_flag = ex_rs1 ? !decode_signal_ex.mem_read : (mem_rs1 && mem_result_ready);
+    assign forward_rs2_flag = ex_rs2 ? !decode_signal_ex.mem_read : (mem_rs2 && mem_result_ready);
+    assign forward_rs1_data = !forward_rs1_flag ? '0 :
+                              (ex_rs1 && decode_signal_ex.link) ? inst_addr_ex + 32'd4 :
+                              alu_forward_rs1 ? alu_forward_data_rs1 : write_data_wb;
+    assign forward_rs2_data = !forward_rs2_flag ? '0 :
+                              (ex_rs2 && decode_signal_ex.link) ? inst_addr_ex + 32'd4 :
+                              alu_forward_rs2 ? alu_forward_data_rs2 : write_data_wb;
     assign rs1_data_forwarded = forward_rs1_flag ? forward_rs1_data : rs1_data_id;
     assign rs2_data_forwarded = forward_rs2_flag ? forward_rs2_data : rs2_data_id;
-    assign write_data_wb    = (decode_signal_mem.mem_read == `TRUE) ? mem_read_data_o : alu_res_mem;
+    assign write_data_wb = decode_signal_mem.link     ? link_pc_mem + 32'd4 :
+                           decode_signal_mem.mem_read ? mem_read_data_o : alu_res_mem;
 
     // verilog_format: off
 
