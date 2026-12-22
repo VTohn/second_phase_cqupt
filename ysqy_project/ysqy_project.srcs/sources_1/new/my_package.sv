@@ -3,6 +3,7 @@ package my_package;
     typedef logic [31:0] dualwords;
     typedef logic signal;
     typedef logic [4:0] mem_lenth;
+    typedef logic [4:0] reg_addr;
 
     typedef struct packed {
         dualwords res_logic;
@@ -30,6 +31,7 @@ package my_package;
         signal rs1_zero;
         signal link;          // JAL/JALR: write PC+4 back to rd
         signal load_signed;
+        signal [2:0] jump_type;
         mem_lenth mem_l;
     } decode_signal_t;
 
