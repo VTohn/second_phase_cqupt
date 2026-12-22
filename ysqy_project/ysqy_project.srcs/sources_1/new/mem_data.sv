@@ -49,26 +49,19 @@ module mem_data #(
     dualwords        current_state;
     dualwords        rdata;  // read_data
     logic     [31:0] word_index;  // 这里是32位的索引，对应需要读的mem[i]
-    logic     [31:0] safe_word_index;
-    logic     [31:0] access_bytes;
+    localparam int RAM_INDEX_WIDTH = (DEPTH > 1) ? $clog2(DEPTH) : 1;
+    logic [RAM_INDEX_WIDTH-1:0] ram_index;
     logic            access_active;
     logic            access_misaligned;
     logic            access_out_of_range;
+    logic            crosses_word;
     logic     [31:0] shifted_word;
     logic     [31:0] write_mask;  // 非32位写入时的保护掩码
     logic     [31:0] shifted_wdata;
 
-    always_comb begin
-        case (mem_lenth_i)
-            `LS_BYTE:      access_bytes = 1;
-            `LS_WORD:      access_bytes = 2;
-            `LS_DUALWORDS: access_bytes = 4;
-            default:       access_bytes = 0;
-        endcase
-    end
-
     assign word_index = addr_i[31:2];
-    assign safe_word_index = access_out_of_range ? 0 : word_index;
+    // Range checking gates the transaction, not the RAM's address input.
+    assign ram_index = word_index[RAM_INDEX_WIDTH-1:0];
     assign access_active = (mem_read_i || mem_write_i);
 
     align_checker u_align_checker (
@@ -77,17 +70,18 @@ module mem_data #(
         .unaligned_o(access_misaligned)
     );
 
-    // Use 64-bit byte addresses so neither capacity nor end address can wrap.
-    localparam logic [63:0] CAPACITY_BYTES = {32'b0, DEPTH} << 2;
-
+    // Only a halfword at byte 3 or a word at a nonzero byte offset can cross
+    // a word boundary. Keep the range trap even when alignment also fails.
+    assign crosses_word = ((mem_lenth_i == `LS_WORD) && (addr_i[1:0] == 2'b11)) ||
+                          ((mem_lenth_i == `LS_DUALWORDS) && (addr_i[1:0] != 2'b00));
     assign access_out_of_range = (word_index >= DEPTH) ||
-                                (({32'b0, addr_i} + {32'b0, access_bytes}) > CAPACITY_BYTES);
+                                 ((word_index == DEPTH - 32'd1) && crosses_word);
 
     assign traps_o.unaligned_trap = access_active && access_misaligned;
     assign traps_o.accessing_trap = access_active && access_out_of_range;
 
     always_comb begin
-        shifted_word = mem[safe_word_index] >> (addr_i[1:0] * 8);
+        shifted_word = mem[ram_index] >> (addr_i[1:0] * 8);
         shifted_wdata = wdata << (addr_i[1:0] * 8);
         write_mask = 32'b0;
 
@@ -143,13 +137,13 @@ module mem_data #(
                             rdata <= load_signed ? {{16{shifted_word[15]}}, shifted_word[15:0]} :
                                                     {16'b0, shifted_word[15:0]};
                         end
-                        `LS_DUALWORDS: rdata <= mem[safe_word_index];
+                        `LS_DUALWORDS: rdata <= mem[ram_index];
                         default: rdata <= `DATA_WIDTH_ZERO;
                     endcase
 
                 end else if (mem_write_i) begin
-                    mem[safe_word_index] <= (mem[safe_word_index] & ~write_mask)
-                                                | (shifted_wdata & write_mask);
+                    mem[ram_index] <= (mem[ram_index] & ~write_mask)
+                                     | (shifted_wdata & write_mask);
                     rdata <= `DATA_WIDTH_ZERO;
                 end
 
