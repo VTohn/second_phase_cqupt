@@ -12,6 +12,7 @@ module alu (
             6'b000111: alu_output = $signed(rs1_data) >>> alu_input[4:0]; // SRA
             6'b001000: alu_output = rs1_data | alu_input;   // OR
             6'b001001: alu_output = rs1_data & alu_input;   // AND
+            6'b001010: alu_output = rs1_data * alu_input;  // MUL
             default:   alu_output = 32'd0;
         endcase
     end

@@ -11,7 +11,12 @@ module alu_control (
             //R
             2'b10: begin
                 case (funct3)
-                    3'b000: alu_ctrl = funct7[5] ? 6'b000001 : 6'b000000; // SUB/ADD
+                    3'b000: begin
+                        if (funct7 == 7'b0000001)
+                            alu_ctrl = 6'b001010;                        // MUL
+                        else
+                            alu_ctrl = funct7[5] ? 6'b000001 : 6'b000000; // SUB/ADD
+                    end
                     3'b001: alu_ctrl = 6'b000010;   // SLL
                     3'b010: alu_ctrl = 6'b000011;   // SLT
                     3'b011: alu_ctrl = 6'b000100;   // SLTU
