@@ -1,49 +1,139 @@
-00500093
-00a0a113
-00716193
-00a18213
-00f20293
-0052f2b3
-01429313
-01235393
-41135413
-06440493
-00148513
-406505b3
-00b02023
-00b01223
-00b01423
-00402603
-00001683
-00800703
-029007b7
-08000817
-00a00a13
-01390933
-00198993
-ff3a5ce3
+40000113
+04c000ef
+0000006f
+00000000
+00100713
+01000513
+00271793
+1007a683
+00070793
+00279613
+0fc62583
+00b6f863
+10b62023
+fff78793
+fe0796e3
+00279793
+10d7a023
+00170713
+fca718e3
+00008067
+ff010113
+00112623
+18002023
+10000713
+02900793
+14000693
+00f72023
+04978793
+00470713
+0ff7f793
+fed718e3
+00000097
+f94080e7
+10000613
+00000713
+00100513
+00000793
+00000693
+14000813
+00070593
+00062703
+00b77463
+00000513
+00579593
+00e585b3
+00460613
+00e686b3
+00b787b3
+fd061ee3
+18d02223
+18f02423
+02050863
+6c800713
+02e69463
+b2908737
+58870713
+00e79e63
+600d67b7
+00d78793
+00c12083
+18f02023
+01010113
+00008067
+bad0c7b7
+ad078793
+fe9ff06f
+00000013
+00000013
+00000013
+00000013
+00000013
+00000013
 
-addi x1, x0, 5
-slti x2, x1, 10
-ori x3, x2, 7
-addi x4, x3, 10
-addi x5, x4, 15
-and x5, x5, x5
-slli x6, x5, 20
-srli x7, x6, 18
-srai x8, x6, 17
-addi x9, x8, 100
-addi x10, x9, 1
-sub x11, x10, x6
-sw x11, 0(x0)
-sh x11, 4(x0)
-sh x11, 8(x0)
-lw x12, 4(x0)
-lh x13, 0(x0)
-lb x14, 8(x0)
-lui x15, 10496
-auipc x16, 32768
-addi x20, x0, 10
-add x18, x18, x19
-addi x19, x19, 1
-bge x20, x19, -8
+
+// 00000010 <insertion_sort.constprop.0>:
+//   10:	00100713          	addi	a4,zero,1
+//   14:	01000513          	addi	a0,zero,16
+//   18:	00271793          	slli	a5,a4,0x2
+//   1c:	1007a683          	lw	a3,256(a5)
+//   20:	00070793          	addi	a5,a4,0
+//   24:	00279613          	slli	a2,a5,0x2
+//   28:	0fc62583          	lw	a1,252(a2)
+//   2c:	00b6f863          	bgeu	a3,a1,3c <insertion_sort.constprop.0+0x2c>
+//   30:	10b62023          	sw	a1,256(a2)
+//   34:	fff78793          	addi	a5,a5,-1
+//   38:	fe0796e3          	bne	a5,zero,24 <insertion_sort.constprop.0+0x14>
+//   3c:	00279793          	slli	a5,a5,0x2
+//   40:	10d7a023          	sw	a3,256(a5)
+//   44:	00170713          	addi	a4,a4,1
+//   48:	fca718e3          	bne	a4,a0,18 <insertion_sort.constprop.0+0x8>
+//   4c:	00008067          	jalr	zero,0(ra)
+//
+// 00000050 <sort_demo>:
+//   50:	ff010113          	addi	sp,sp,-16
+//   54:	00112623          	sw	ra,12(sp)
+//   58:	18002023          	sw	zero,384(zero) # 180 <sort_demo+0x130>
+//   5c:	10000713          	addi	a4,zero,256
+//   60:	02900793          	addi	a5,zero,41
+//   64:	14000693          	addi	a3,zero,320
+//   68:	00f72023          	sw	a5,0(a4)
+//   6c:	04978793          	addi	a5,a5,73
+//   70:	00470713          	addi	a4,a4,4
+//   74:	0ff7f793          	andi	a5,a5,255
+//   78:	fed718e3          	bne	a4,a3,68 <sort_demo+0x18>
+//   7c:	00000097          	auipc	ra,0x0
+//   80:	f94080e7          	jalr	ra,-108(ra) # 10 <insertion_sort.constprop.0>
+//   84:	10000613          	addi	a2,zero,256
+//   88:	00000713          	addi	a4,zero,0
+//   8c:	00100513          	addi	a0,zero,1
+//   90:	00000793          	addi	a5,zero,0
+//   94:	00000693          	addi	a3,zero,0
+//   98:	14000813          	addi	a6,zero,320
+//   9c:	00070593          	addi	a1,a4,0
+//   a0:	00062703          	lw	a4,0(a2)
+//   a4:	00b77463          	bgeu	a4,a1,ac <sort_demo+0x5c>
+//   a8:	00000513          	addi	a0,zero,0
+//   ac:	00579593          	slli	a1,a5,0x5
+//   b0:	00e585b3          	add	a1,a1,a4
+//   b4:	00460613          	addi	a2,a2,4
+//   b8:	00e686b3          	add	a3,a3,a4
+//   bc:	00b787b3          	add	a5,a5,a1
+//   c0:	fd061ee3          	bne	a2,a6,9c <sort_demo+0x4c>
+//   c4:	18d02223          	sw	a3,388(zero) # 184 <sort_demo+0x134>
+//   c8:	18f02423          	sw	a5,392(zero) # 188 <sort_demo+0x138>
+//   cc:	02050863          	beq	a0,zero,fc <sort_demo+0xac>
+//   d0:	6c800713          	addi	a4,zero,1736
+//   d4:	02e69463          	bne	a3,a4,fc <sort_demo+0xac>
+//   d8:	b2908737          	lui	a4,0xb2908
+//   dc:	58870713          	addi	a4,a4,1416 # b2908588 <__global_pointer$+0xb2906c80>
+//   e0:	00e79e63          	bne	a5,a4,fc <sort_demo+0xac>
+//   e4:	600d67b7          	lui	a5,0x600d6
+//   e8:	00d78793          	addi	a5,a5,13 # 600d600d <__global_pointer$+0x600d4705>
+//   ec:	00c12083          	lw	ra,12(sp)
+//   f0:	18f02023          	sw	a5,384(zero) # 180 <sort_demo+0x130>
+//   f4:	01010113          	addi	sp,sp,16
+//   f8:	00008067          	jalr	zero,0(ra)
+//   fc:	bad0c7b7          	lui	a5,0xbad0c
+//  100:	ad078793          	addi	a5,a5,-1328 # bad0bad0 <__global_pointer$+0xbad0a1c8>
+//  104:	fe9ff06f          	jal	zero,ec <sort_demo+0x9c>
