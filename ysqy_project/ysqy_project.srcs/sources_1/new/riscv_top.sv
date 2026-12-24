@@ -167,7 +167,6 @@ module riscv_top (
     );
 
     dualwords alu_res_ex;
-    signal_t  alu_sig_o;
 
     alu u_alu (
         .aluop_I    (aluop_ex),
@@ -178,19 +177,26 @@ module riscv_top (
         .rs2_I      (rs2_data_ex),
         .imm_I      (imm_data_ex),
         .alu_O      (alu_res_ex),
-        .alu_sig_t_O(alu_sig_o)
+        .alu_sig_t_O()
     );
 
     signal pc_branch_flag_o;
     dualwords pc_branch_data_o;
+    signal branch_eq_ex, branch_lt_ex;
+
+    // Branch comparisons use the forwarded register values, not ALU operand B.
+    // Flipping bit 31 maps signed order to unsigned order for one comparator.
+    assign branch_eq_ex = (rs1_data_ex == rs2_data_ex);
+    assign branch_lt_ex = ({rs1_data_ex[31] ^ decode_signal_ex.sign_flag, rs1_data_ex[30:0]} <
+                           {rs2_data_ex[31] ^ decode_signal_ex.sign_flag, rs2_data_ex[30:0]});
 
     pc_branch u_pc_branch (
         .decode_signal_i (decode_signal_ex),
         .pc_i            (inst_addr_ex),
         .imm_i           (imm_data_ex),
         .alu_result_i    (alu_res_ex),
-        .zero_i          (alu_sig_o.zero),
-        .cmp_i           (alu_sig_o.cmp),
+        .zero_i          (branch_eq_ex),
+        .cmp_i           (branch_lt_ex),
         .pc_branch_flag_o(pc_branch_flag_o),
         .pc_addr_o       (pc_branch_data_o)
     );

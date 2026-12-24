@@ -1,4 +1,4 @@
-create_clock -period 20.000 -name sys_clk [get_ports clk]
+create_clock -period 8.188 -name sys_clk [get_ports clk]
 
 set_property MARK_DEBUG false [get_nets {u_cpu/u_id_ex_reg/rs2_o_reg[31]_0[24]}]
 set_property MARK_DEBUG false [get_nets {u_cpu/u_id_ex_reg/rs2_o_reg[31]_0[10]}]
