@@ -10,11 +10,13 @@ __asm__(".pushsection .boot,\"ax\",@progbits\n"
 
 __attribute__((noinline)) static void insertion_sort(volatile u32 *a) {
     for (unsigned i = 1; i < 16; ++i) {
-        u32 key = a[i];
+
+        u32 key = a[i]; // 当前选择的元素
+
         unsigned j = i;
         while (j != 0) {
             u32 prev = a[j - 1];
-            if (prev <= key)
+            if (prev <= key) // 如果前一个元素小于key
                 break;
             a[j] = prev;
             --j;
@@ -26,12 +28,13 @@ __attribute__((noinline)) static void insertion_sort(volatile u32 *a) {
 void sort_demo(void) {
     volatile u32 *a = (volatile u32 *)0x100u;
     volatile u32 *out = (volatile u32 *)0x180u;
-    u32 x = 41;
+
+    u32 x = 41; // 初始值
     out[0] = 0;
 
     for (unsigned i = 0; i < 16; ++i) {
         a[i] = x;
-        x = (x + 73u) & 0xFFu;
+        x = (x + 73u) & 0xFFu; // 步长73，FF可以理解为对256取模
     }
     insertion_sort(a);
 
