@@ -23,18 +23,19 @@ module forwards_detecting (
     output dualwords forward_rs2_data
 
 );
-    always_comb begin
+    always_comb begin  // 年轻的指令先被前递
 
         forward_rs1_flag = `FALSE;
         forward_rs2_flag = `FALSE;
         forward_rs1_data = `DATA_WIDTH_ZERO;
         forward_rs2_data = `DATA_WIDTH_ZERO;
 
-        if (rd_addr_ex != '0 && rs1_addr_id == rd_addr_ex) begin
+        if (rd_addr_ex != '0 && rs1_addr_id == rd_addr_ex) begin    // 写回的值不为零（实际上在regfile里面也有冗余）
             forward_rs1_flag = `TRUE;
             forward_rs1_data = alu_res_ex;
+
         end else if (rd_addr_mem != '0 && rs1_addr_id == rd_addr_mem &&
-                     !(mem_read_mem || mem_write_mem)) begin
+                     !(mem_read_mem || mem_write_mem)) begin    // 并且在mem级没有访存，即此阶段的alu_res不是内存地址
             forward_rs1_flag = `TRUE;
             forward_rs1_data = alu_res_mem;
         end
@@ -42,6 +43,7 @@ module forwards_detecting (
         if (rd_addr_ex != '0 && rs2_addr_id == rd_addr_ex) begin
             forward_rs2_flag = `TRUE;
             forward_rs2_data = alu_res_ex;
+
         end else if (rd_addr_mem != '0 && rs2_addr_id == rd_addr_mem &&
                      !(mem_read_mem || mem_write_mem)) begin
             forward_rs2_flag = `TRUE;

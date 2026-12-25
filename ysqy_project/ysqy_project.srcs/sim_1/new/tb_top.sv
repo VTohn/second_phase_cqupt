@@ -52,7 +52,7 @@ module tb_top;
 
     initial begin
         clk = 0;
-        forever #5 clk = ~clk;
+        forever #3.125 clk = ~clk;
     end
 
     /*    always @(negedge clk) begin

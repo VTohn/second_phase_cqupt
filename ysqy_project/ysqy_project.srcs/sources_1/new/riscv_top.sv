@@ -28,7 +28,7 @@ module riscv_top (
     output reg_addr        rd_addr_wb_v,
     output decode_signal_t decode_signal_mem_v
 );
-    signal mem_stall;
+    signal mem_stall;  // 内存导致的stall
     signal operand_wait, front_stall, redirect;
     assign front_stall = mem_stall || (operand_wait && !redirect);
 
@@ -92,6 +92,7 @@ module riscv_top (
     signal uses_rs1_id, uses_rs2_id;
 
     // Raw instruction fields can be immediates, not register operands.
+    // 对于这些指令才有rs1 / rs2 作为寄存器
     assign uses_rs2_id = (inst_data_id[6:0] == `OP_COMMON_R) ||
                          decode_signal_id.mem_write ||
                          (decode_signal_id.pc_branch && inst_data_id[6:0] == `OP_BRCH_B);
@@ -203,7 +204,7 @@ module riscv_top (
 
     assign pc_jump_i = pc_branch_data_o;
     // Do not squash younger instructions until the resolving instruction can advance.
-    assign redirect = pc_branch_flag_o && !mem_stall;
+    assign redirect = pc_branch_flag_o && !mem_stall;   // 在没有stall并且应该跳转的时候跳转
     assign pc_jump_sign_i = redirect;
 
     //===========================================================================================
@@ -319,19 +320,30 @@ module riscv_top (
     dualwords forward_rs2_data;
     signal alu_forward_rs1, alu_forward_rs2;
     dualwords alu_forward_data_rs1, alu_forward_data_rs2;
-    signal ex_rs1, ex_rs2, mem_rs1, mem_rs2;
+    signal ex_rs1, ex_rs2, mem_rs1, mem_rs2;  // 
     signal ex_alu_writer, mem_alu_writer;
 
-    assign ex_rs1 = uses_rs1_id && decode_signal_ex.reg_write && rd_addr_ex != '0 && rs1_addr_id == rd_addr_ex;
-    assign ex_rs2 = uses_rs2_id && decode_signal_ex.reg_write && rd_addr_ex != '0 && rs2_addr_id == rd_addr_ex;
+    // 特么确实不应该来让GPT来做这个……完全没有good taste
+    // 这里是判断是否ex_rs1可以写回
+    assign ex_rs1 = uses_rs1_id && decode_signal_ex.reg_write 
+                                && rd_addr_ex != '0 && rs1_addr_id == rd_addr_ex;
+    assign ex_rs2 = uses_rs2_id && decode_signal_ex.reg_write 
+                                && rd_addr_ex != '0 && rs2_addr_id == rd_addr_ex;
+
+    // 这里判断是否mem阶段可以被写回
     assign mem_rs1 = uses_rs1_id && mem_reg_write && rd_addr_wb != '0 && rs1_addr_id == rd_addr_wb;
     assign mem_rs2 = uses_rs2_id && mem_reg_write && rd_addr_wb != '0 && rs2_addr_id == rd_addr_wb;
+
+    // 依赖指令有写回并且不是跳转，并且不是访存
+    // WARNING: BAAAAAD TASTEEEEE
     assign ex_alu_writer = decode_signal_ex.reg_write && !decode_signal_ex.mem_read && !decode_signal_ex.link;
     assign mem_alu_writer = mem_reg_write && !decode_signal_mem.link;
+
+    // 如果访问操作还没有读出来，就继续等着
     assign operand_wait = decode_signal_ex.mem_read && (ex_rs1 || ex_rs2);
 
     forwards_detecting u_forwards_detecting (
-        .rd_addr_ex      (ex_alu_writer  ? rd_addr_ex : 5'd0),
+        .rd_addr_ex      (ex_alu_writer ? rd_addr_ex : 5'd0),
         .rd_addr_mem     (mem_alu_writer ? rd_addr_wb : 5'd0),
         .rs1_addr_id     (uses_rs1_id ? rs1_addr_id : 5'd0),
         .rs2_addr_id     (uses_rs2_id ? rs2_addr_id : 5'd0),
@@ -346,16 +358,20 @@ module riscv_top (
     );
 
     // EX shadows MEM even for an unready load. Never select the older value.
+    // 是否是零？
     assign forward_rs1_flag = ex_rs1 ? !decode_signal_ex.mem_read : (mem_rs1 && mem_result_ready);
     assign forward_rs2_flag = ex_rs2 ? !decode_signal_ex.mem_read : (mem_rs2 && mem_result_ready);
+
     assign forward_rs1_data = !forward_rs1_flag ? '0 :
                               (ex_rs1 && decode_signal_ex.link) ? inst_addr_ex + 32'd4 :
                               alu_forward_rs1 ? alu_forward_data_rs1 : write_data_wb;
     assign forward_rs2_data = !forward_rs2_flag ? '0 :
                               (ex_rs2 && decode_signal_ex.link) ? inst_addr_ex + 32'd4 :
                               alu_forward_rs2 ? alu_forward_data_rs2 : write_data_wb;
+
     assign rs1_data_forwarded = forward_rs1_flag ? forward_rs1_data : rs1_data_id;
     assign rs2_data_forwarded = forward_rs2_flag ? forward_rs2_data : rs2_data_id;
+
     assign write_data_wb = decode_signal_mem.link     ? link_pc_mem + 32'd4 :
                            decode_signal_mem.mem_read ? mem_read_data_o : alu_res_mem;
 
