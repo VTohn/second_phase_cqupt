@@ -2,7 +2,12 @@
 `include "./defines.vh"
 import my_package::*;
 
-module riscv_top (
+module riscv_top #(
+    parameter bit ENABLE_CACHED_FETCH = 1'b0,
+    parameter bit CACHED_TRAIN_PIPELINE = 1'b0,
+    parameter bit CACHED_BALANCED_SUM = 1'b0,
+    parameter bit CACHED_PREHASH = 1'b0
+) (
     input                        rst,
     input                        clk,
     output dualwords             write_data_wb_v,
@@ -185,6 +190,42 @@ module riscv_top (
     dualwords pc_branch_data_o;
     signal branch_eq_ex, branch_lt_ex;
 
+    // Shadow prediction: ID scores, EX trains; PC redirect stays unchanged.
+    signal branch_prediction_id, branch_train_ex;
+    logic [3:0] pred_history_id, pred_history_ex;
+    logic signed [10:0] pred_score_id, pred_score_ex;
+
+    assign branch_train_ex = !mem_stall && decode_signal_ex.pc_branch && // 分支指令最好在ID阶段就分出来。
+        ((decode_signal_ex.jump_type == `JP_BEQ) ||
+         (decode_signal_ex.jump_type == `JP_BNE) ||
+         (decode_signal_ex.jump_type == `JP_BLT_BLTU) ||
+         (decode_signal_ex.jump_type == `JP_BGE_BGEU));
+
+    // Match ID/EX flush/stall so training uses the original prediction context.
+    always_ff @(posedge clk) begin
+        if (rst || redirect || (operand_wait && !mem_stall)) begin
+            pred_history_ex <= '0;
+            pred_score_ex   <= '0;
+        end else if (!mem_stall) begin
+            pred_history_ex <= pred_history_id;
+            pred_score_ex   <= pred_score_id;
+        end
+    end
+
+    branch_predictor u_branch_predictor (
+        .clk(clk),
+        .rst(rst),
+        .predict_pc_i(inst_addr_id),
+        .predict_result_o(branch_prediction_id),
+        .predict_history_o(pred_history_id),
+        .predict_score_o(pred_score_id),
+        .update_valid_i(branch_train_ex),
+        .update_pc_i(inst_addr_ex),
+        .update_taken_i(pc_branch_flag_o),
+        .update_history_i(pred_history_ex),
+        .update_score_i(pred_score_ex)
+    );
+
     // Branch comparisons use the forwarded register values, not ALU operand B.
     // Flipping bit 31 maps signed order to unsigned order for one comparator.
     assign branch_eq_ex = (rs1_data_ex == rs2_data_ex);
@@ -202,10 +243,78 @@ module riscv_top (
         .pc_addr_o       (pc_branch_data_o)
     );
 
-    assign pc_jump_i = pc_branch_data_o;
-    // Do not squash younger instructions until the resolving instruction can advance.
-    assign redirect = pc_branch_flag_o && !mem_stall;   // 在没有stall并且应该跳转的时候跳转
-    assign pc_jump_sign_i = redirect;
+    // Baseline and active fetch share the same EX resolution and flush signals.
+    dualwords actual_next_ex;
+    logic branch_next_miss_ex, direction_miss_ex;
+    assign actual_next_ex = pc_branch_flag_o ? pc_branch_data_o : inst_addr_ex + 32'd4;
+
+    generate if (ENABLE_CACHED_FETCH) begin : g_cached_fetch
+        logic [7:0] context_if, context_id, context_ex;
+        logic conditional_if, taken_if, taken_id, taken_ex;
+        logic same_target_if, same_target_id, same_target_ex;
+        dualwords offset_if, target_if;
+        dualwords training_pc_ex;
+
+        if (CACHED_PREHASH) begin : g_prehash
+            logic [4:0] row_id, row_ex;
+            assign row_id = inst_addr_id[6:2] ^ inst_addr_id[11:7] ^ inst_addr_id[16:12] ^
+                            inst_addr_id[21:17] ^ inst_addr_id[26:22] ^ inst_addr_id[31:27];
+            // Only valid EX branches use this row. The same stall as ID/EX
+            // holds it; a flush injects a bubble, so no data clear is needed.
+            always_ff @(posedge clk) if (!mem_stall) row_ex <= row_id;
+            // Hashing a PC with only bits [6:2] populated is the identity.
+            assign training_pc_ex = {25'b0, row_ex, 2'b0};
+        end else begin : g_ex_hash
+            assign training_pc_ex = inst_addr_ex;
+        end
+
+        // The direction and B-immediate are both available in IF. JAL/JALR
+        // retain the baseline EX redirect; reserved B funct3 values are ignored.
+        assign conditional_if = (inst_data_if[6:0] == `OP_BRCH_B) &&
+                                (inst_data_if[14:13] != 2'b01);
+        assign offset_if = {{19{inst_data_if[31]}}, inst_data_if[31],
+                            inst_data_if[7], inst_data_if[30:25], inst_data_if[11:8], 1'b0};
+        assign target_if = inst_addr_if + offset_if;
+        assign taken_if = conditional_if && context_if[1];
+        assign same_target_if = (offset_if == 32'd4);
+
+        hybrid_branch_predictor #(.PIPELINED_TRAIN(CACHED_TRAIN_PIPELINE),
+            .BALANCED_CACHE_SUM(CACHED_BALANCED_SUM)) u_cached_global (
+            .clk(clk), .rst(rst), .predict_pc_i(inst_addr_if),
+            .predict_taken_o(), .predict_use_local_o(), .predict_context_o(context_if),
+            .update_valid_i(branch_train_ex), .update_pc_i(training_pc_ex),
+            .update_taken_i(pc_branch_flag_o), .update_context_i(context_ex)
+        );
+
+        // Mirror the actual instruction registers: hold on stall and discard
+        // the context of a squashed instruction, not of the resolver.
+        always_ff @(posedge clk) begin
+            if (rst || redirect)
+                {context_id, taken_id, same_target_id} <= '0;
+            else if (!front_stall)
+                {context_id, taken_id, same_target_id} <= {context_if, taken_if, same_target_if};
+
+            if (rst || redirect || (operand_wait && !mem_stall))
+                {context_ex, taken_ex, same_target_ex} <= '0;
+            else if (!mem_stall)
+                {context_ex, taken_ex, same_target_ex} <= {context_id, taken_id, same_target_id};
+        end
+
+        assign direction_miss_ex = branch_train_ex && (taken_ex != pc_branch_flag_o);
+        // A direct B target is deterministic; only a direction miss with
+        // distinct target/fall-through addresses can change the next PC.
+        assign branch_next_miss_ex = direction_miss_ex && !same_target_ex;
+        assign redirect = branch_next_miss_ex ||
+                          (!mem_stall && !branch_train_ex && pc_branch_flag_o);
+        assign pc_jump_i = redirect ? actual_next_ex : target_if;
+        assign pc_jump_sign_i = redirect || taken_if;
+    end else begin : g_baseline_fetch
+        assign branch_next_miss_ex = branch_train_ex && pc_branch_flag_o && (imm_data_ex != 32'd4);
+        assign direction_miss_ex = branch_train_ex && pc_branch_flag_o;
+        assign redirect = pc_branch_flag_o && !mem_stall;
+        assign pc_jump_i = pc_branch_data_o;
+        assign pc_jump_sign_i = redirect;
+    end endgenerate
 
     //===========================================================================================
     //
