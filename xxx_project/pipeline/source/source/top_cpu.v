@@ -1,6 +1,12 @@
 module top_cpu (
     input wire clk,
-    input wire rst
+    input wire rst,
+    output wire [31:0] pc_o,
+    output wire [31:0] alu_result_o,
+    output wire [31:0] mem_rdata_o,
+    output wire [31:0] wb_data_o,
+    output wire [4:0]  wb_rd_o,
+    output wire        wb_we_o
 );
 // IF
 wire [31:0] pc;
@@ -45,6 +51,8 @@ wire [31:0] id_jalr_sum;
 wire [31:0] id_next_pc;
 wire [31:0] ex_wb_value;
 wire [31:0] mem_stage_value;
+wire [31:0] exmem_fwd;
+
 // ID/EX
 wire id_ex_valid;
 wire id_ex_flush;
@@ -241,10 +249,11 @@ assign ex_use_memwb_b = mem_wb_valid && mem_wb_reg_write &&                     
                         (mem_wb_rd_addr != 5'd0) && (mem_wb_rd_addr == id_ex_rs2_addr); //mem_wb_rd_addr == id_ex_rs1_addr : 写回的目的寄存器 == 当前 EX 指令的 rs1
                                                                                         //这里不用再判断 mem_read 因为能进到 wb_data 的已经是最终写回值
                                                                                         //（load先读出的内存数据；jump 算 pc+4；普通指令 传递到 ALU 结果）
-// 注：EX/MEM 前递改取 mem_stage_value（load 的内存数据 / JAL 的 pc+4 都能正确转发）
-assign ex_rs1 = ex_use_exmem_a ? mem_stage_value:                            //EX 级 rs1 操作数选择  前递优先级：EX/MEM > MEM/WB > ID 寄存器堆读出的值
+
+assign exmem_fwd = ex_mem_jump ? ex_mem_pc_plus4 : ex_mem_alu_result;
+assign ex_rs1 = ex_use_exmem_a ? exmem_fwd:                            //EX 级 rs1 操作数选择  前递优先级：EX/MEM > MEM/WB > ID 寄存器堆读出的值
                 ex_use_memwb_a ? mem_wb_wb_data : id_ex_rs1_data;              //ex_use_exmem_a : EX/MEM 里有能前递的结果  取 ex_mem_alu_result（最新）
-assign ex_rs2 = ex_use_exmem_b ? mem_stage_value:                            //ex_use_memwb_a : MEM/WB 里有写回值  取 mem_wb_wb_data
+assign ex_rs2 = ex_use_exmem_b ? exmem_fwd:                            //ex_use_memwb_a : MEM/WB 里有写回值  取 mem_wb_wb_data
                 ex_use_memwb_b ? mem_wb_wb_data : id_ex_rs2_data;              //都不命中的话就用 ID 阶段读出来、随流水线带过来的 id_ex_rs1_data
 alu_control alu_control_inst (
     .alu_op(id_ex_alu_op),
@@ -370,4 +379,11 @@ mem_wb_reg mem_wb_reg_inst (
     .rd_addr_out(mem_wb_rd_addr),
     .reg_write_out(mem_wb_reg_write)
 );
+
+assign pc_o        = pc;
+assign alu_result_o = ex_alu_result;
+assign mem_rdata_o  = mem_read_data;
+assign wb_data_o    = mem_wb_wb_data;
+assign wb_rd_o      = mem_wb_rd_addr;
+assign wb_we_o      = mem_wb_valid && mem_wb_reg_write;
 endmodule

@@ -6,19 +6,28 @@ module tb_top_cpu;
     integer i;
     integer j;
     localparam CYCLES = 220;
-
     top_cpu top_cpu_inst (.clk(clk), .rst(rst));
     always #5 clk = ~clk;
-
     task check_reg; input [4:0] idx; input [31:0] exp_val; input [127:0] name; begin
         if (top_cpu_inst.regfile_inst.reg_file[idx] !== exp_val) begin
             $display("FAIL %0s: x%0d got=%h exp=%h", name, idx, top_cpu_inst.regfile_inst.reg_file[idx], exp_val); errors = errors + 1;
         end else $display("PASS %0s: x%0d = %h", name, idx, exp_val);
     end endtask
-    task check_mem_byte; input [11:0] idx; input [7:0] exp_val; input [127:0] name; begin
-        if (top_cpu_inst.data_mem_inst.memory[idx] !== exp_val) begin
-            $display("FAIL %0s: mem[%h] got=%h exp=%h", name, idx, top_cpu_inst.data_mem_inst.memory[idx], exp_val); errors = errors + 1;
-        end else $display("PASS %0s: mem[%h] = %h", name, idx, exp_val);
+    task check_mem_byte;
+        input [7:0] idx;
+        input [7:0] exp_val;
+        input [127:0] name;
+        reg [7:0] got;
+        begin
+            case (idx[1:0])
+                2'd0: got = top_cpu_inst.data_mem_inst.mem0[idx[7:2]];
+                2'd1: got = top_cpu_inst.data_mem_inst.mem1[idx[7:2]];
+                2'd2: got = top_cpu_inst.data_mem_inst.mem2[idx[7:2]];
+                default: got = top_cpu_inst.data_mem_inst.mem3[idx[7:2]];
+            endcase
+            if (got !== exp_val) begin
+                $display("FAIL %0s: mem[%h] got=%h exp=%h", name, idx, got, exp_val); errors = errors + 1;
+            end else $display("PASS %0s: mem[%h] = %h", name, idx, exp_val);
     end endtask
     task check_pc_halt; input [31:0] halt_addr; input [127:0] name; begin
         if (top_cpu_inst.pc !== halt_addr && top_cpu_inst.pc !== halt_addr + 32'd4) begin
@@ -27,9 +36,13 @@ module tb_top_cpu;
     end endtask
     task clear_memories; begin
         for (i = 0; i < 256; i = i + 1) top_cpu_inst.instr_memory_inst.memory[i] = 32'h00000013;
-        for (j = 0; j < 4096; j = j + 1) top_cpu_inst.data_mem_inst.memory[j] = 8'h00;
+        for (j = 0; j < 64; j = j + 1) begin
+            top_cpu_inst.data_mem_inst.mem0[j] = 8'h00;
+            top_cpu_inst.data_mem_inst.mem1[j] = 8'h00;
+            top_cpu_inst.data_mem_inst.mem2[j] = 8'h00;
+            top_cpu_inst.data_mem_inst.mem3[j] = 8'h00;
+        end
     end endtask
-
     initial begin
         clk = 0; rst = 0; errors = 0;
         // ===== CASE A: A R-type ALU =====
@@ -172,7 +185,7 @@ module tb_top_cpu;
         clear_memories;
         top_cpu_inst.instr_memory_inst.memory[0] = 32'h89abd0b7;
         top_cpu_inst.instr_memory_inst.memory[1] = 32'hdef08093;
-        top_cpu_inst.instr_memory_inst.memory[2] = 32'h10000113;
+        top_cpu_inst.instr_memory_inst.memory[2] = 32'h08000113;
         top_cpu_inst.instr_memory_inst.memory[3] = 32'h00112023;
         top_cpu_inst.instr_memory_inst.memory[4] = 32'h00110223;
         top_cpu_inst.instr_memory_inst.memory[5] = 32'h00111423;
@@ -210,7 +223,7 @@ module tb_top_cpu;
         repeat (CYCLES) @(posedge clk); #1;
         check_pc_halt(32'h0000008c, "D_final_pc");
         check_reg(5'd1, 32'h89abcdef, "D_x1");
-        check_reg(5'd2, 32'h00000100, "D_x2");
+        check_reg(5'd2, 32'h00000080, "D_x2");
         check_reg(5'd3, 32'h89abcdef, "D_x3");
         check_reg(5'd4, 32'hffffffef, "D_x4");
         check_reg(5'd5, 32'h000000ef, "D_x5");
@@ -237,18 +250,18 @@ module tb_top_cpu;
         check_reg(5'd26, 32'h00000056, "D_x26");
         check_reg(5'd27, 32'h00000055, "D_x27");
         check_reg(5'd28, 32'h00000055, "D_x28");
-        check_mem_byte(12'h100, 8'hef, "D_mem_100");
-        check_mem_byte(12'h101, 8'hcd, "D_mem_101");
-        check_mem_byte(12'h102, 8'hab, "D_mem_102");
-        check_mem_byte(12'h103, 8'h89, "D_mem_103");
-        check_mem_byte(12'h104, 8'hef, "D_mem_104");
-        check_mem_byte(12'h105, 8'h00, "D_mem_105");
-        check_mem_byte(12'h108, 8'hef, "D_mem_108");
-        check_mem_byte(12'h109, 8'hcd, "D_mem_109");
-        check_mem_byte(12'h10a, 8'h00, "D_mem_10a");
-        check_mem_byte(12'h110, 8'h55, "D_mem_110");
-        check_mem_byte(12'h114, 8'h55, "D_mem_114");
-        check_mem_byte(12'h0ff, 8'h55, "D_mem_ff");
+        check_mem_byte(8'h80, 8'hef, "D_mem_80");
+        check_mem_byte(8'h81, 8'hcd, "D_mem_81");
+        check_mem_byte(8'h82, 8'hab, "D_mem_82");
+        check_mem_byte(8'h83, 8'h89, "D_mem_83");
+        check_mem_byte(8'h84, 8'hef, "D_mem_84");
+        check_mem_byte(8'h85, 8'h00, "D_mem_85");
+        check_mem_byte(8'h88, 8'hef, "D_mem_88");
+        check_mem_byte(8'h89, 8'hcd, "D_mem_89");
+        check_mem_byte(8'h8a, 8'h00, "D_mem_8a");
+        check_mem_byte(8'h90, 8'h55, "D_mem_90");
+        check_mem_byte(8'h94, 8'h55, "D_mem_94");
+        check_mem_byte(8'h7f, 8'h55, "D_mem_7f");
         check_reg(5'd0, 32'h00000000, "D_x0_zero");
         // ===== CASE E: E branch matrix =====
         $display(""); $display("========== CASE E: E branch matrix ==========");
@@ -398,9 +411,9 @@ module tb_top_cpu;
         top_cpu_inst.instr_memory_inst.memory[1] = 32'h00100113;
         top_cpu_inst.instr_memory_inst.memory[2] = 32'h00212463;
         top_cpu_inst.instr_memory_inst.memory[3] = 32'h00700193;
-        top_cpu_inst.instr_memory_inst.memory[4] = 32'h10106023;
-        top_cpu_inst.instr_memory_inst.memory[5] = 32'h10003203;
-        top_cpu_inst.instr_memory_inst.memory[6] = 32'h10002283;
+        top_cpu_inst.instr_memory_inst.memory[4] = 32'h08106023;
+        top_cpu_inst.instr_memory_inst.memory[5] = 32'h08003203;
+        top_cpu_inst.instr_memory_inst.memory[6] = 32'h08002283;
         top_cpu_inst.instr_memory_inst.memory[7] = 32'h0000006f;
         @(negedge clk); rst = 1;
         repeat (CYCLES) @(posedge clk); #1;
@@ -410,23 +423,16 @@ module tb_top_cpu;
         check_reg(5'd3, 32'h00000007, "H_x3");
         check_reg(5'd4, 32'h0000002d, "H_x4");
         check_reg(5'd5, 32'h0000002d, "H_x5");
-        check_mem_byte(12'h100, 8'h2d, "H_mem_100");
-        check_mem_byte(12'h101, 8'h00, "H_mem_101");
-        check_mem_byte(12'h102, 8'h00, "H_mem_102");
-        check_mem_byte(12'h103, 8'h00, "H_mem_103");
+        check_mem_byte(8'h80, 8'h2d, "H_mem_80");
+        check_mem_byte(8'h81, 8'h00, "H_mem_81");
+        check_mem_byte(8'h82, 8'h00, "H_mem_82");
+        check_mem_byte(8'h83, 8'h00, "H_mem_83");
         check_reg(5'd0, 32'h00000000, "H_x0_zero");
-
-        // ===== WHITEBOX: 由常量绑死、正常指令流到不了的语句 =====
-        // top_cpu 里 ex_mem/mem_wb 的 flush/hold、id_ex 的 hold 被接成 1'b0；
-        // alu_control 的 funct3 3 位已穷举全部 8 种、alu_op 2 位已穷举 4 种，
-        // 正常指令无法落入 default；ALU 的 default 只能在 alu_ctrl 非法时命中。
-        // 下面用 force 把输入临时变成非法值（x）或直接强制控制口，触发这些语句后再 release。
         $display("");
         $display("========== WHITEBOX: constant-bound branch coverage ==========");
         rst = 0; clear_memories; @(negedge clk); rst = 1;
         repeat (2) @(posedge clk); #1;
-
-        // (1) ALU.v default 分支（合法 alu_ctrl 只能是 000000~001010）
+        // (1) ALU.v default 分支（合�? alu_ctrl 只能�? 000000~001010�?
         force top_cpu_inst.alu_inst.alu_ctrl = 6'b111111;
         #1;
         if (top_cpu_inst.alu_inst.alu_output !== 32'h00000000) begin
@@ -434,8 +440,7 @@ module tb_top_cpu;
             errors = errors + 1;
         end else $display("PASS WB_alu_default: invalid alu_ctrl -> 0");
         release top_cpu_inst.alu_inst.alu_ctrl;
-
-        // (2) alu_control.v R 型 funct3 的 default（funct3=xxx 在 case 中必落 default）
+        // (2) alu_control.v
         force top_cpu_inst.alu_control_inst.alu_op = 2'b10;
         force top_cpu_inst.alu_control_inst.funct3 = 3'bxxx;
         #1;
@@ -445,8 +450,7 @@ module tb_top_cpu;
         end else $display("PASS WB_alu_control_r_default: R-type funct3=xxx -> 000000");
         release top_cpu_inst.alu_control_inst.funct3;
         release top_cpu_inst.alu_control_inst.alu_op;
-
-        // (3) alu_control.v I 型 funct3 的 default
+        // (3) alu_control.v 
         force top_cpu_inst.alu_control_inst.alu_op = 2'b11;
         force top_cpu_inst.alu_control_inst.funct3 = 3'bxxx;
         #1;
@@ -456,8 +460,7 @@ module tb_top_cpu;
         end else $display("PASS WB_alu_control_i_default: I-type funct3=xxx -> 000000");
         release top_cpu_inst.alu_control_inst.funct3;
         release top_cpu_inst.alu_control_inst.alu_op;
-
-        // (4) alu_control.v 外层 default（alu_op 2 位无空闲编码，只能把位变成 x）
+        // (4) alu_control.v 
         force top_cpu_inst.alu_control_inst.alu_op = 2'bxx;
         force top_cpu_inst.alu_control_inst.funct3 = 3'bxxx;
         #1;
@@ -467,8 +470,7 @@ module tb_top_cpu;
         end else $display("PASS WB_alu_control_outer_default: alu_op=xx -> 000000");
         release top_cpu_inst.alu_control_inst.funct3;
         release top_cpu_inst.alu_control_inst.alu_op;
-
-        // (5) ex_mem_reg.flush（top 中接 1'b0）
+        // (5) ex_mem_reg.flush
         force top_cpu_inst.ex_mem_inst.flush = 1'b1;
         @(posedge clk); #1;
         if (top_cpu_inst.ex_mem_inst.valid_out !== 1'b0 || top_cpu_inst.ex_mem_inst.mem_write_out !== 1'b0) begin
@@ -476,8 +478,7 @@ module tb_top_cpu;
             errors = errors + 1;
         end else $display("PASS WB_ex_mem_flush: valid/mem_write cleared");
         release top_cpu_inst.ex_mem_inst.flush;
-
-        // (6) mem_wb_reg.flush（top 中接 1'b0）
+        // (6) mem_wb_reg.flush
         force top_cpu_inst.mem_wb_reg_inst.flush = 1'b1;
         @(posedge clk); #1;
         if (top_cpu_inst.mem_wb_reg_inst.valid_out !== 1'b0 || top_cpu_inst.mem_wb_reg_inst.reg_write_out !== 1'b0) begin
@@ -485,13 +486,11 @@ module tb_top_cpu;
             errors = errors + 1;
         end else $display("PASS WB_mem_wb_flush: valid/reg_write cleared");
         release top_cpu_inst.mem_wb_reg_inst.flush;
-
-        // (7) id_ex_reg.hold（top 中接 1'b0）：让 hold=1 一拍的 !hold 条件为假
+        // (7) id_ex_reg.hold\
         force top_cpu_inst.id_ex_reg_inst.hold = 1'b1;
         @(posedge clk); #1;
         $display("PASS WB_id_ex_hold: hold=1 branch evaluated");
         release top_cpu_inst.id_ex_reg_inst.hold;
-
         $display("");
         $display("============================================================");
         if (errors == 0) $display("ALL TESTS PASSED");
